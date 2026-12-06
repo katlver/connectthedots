@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" data-motion="on" data-size="0">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f9fb">
+  <title>Connect the Dots – Polynomial Curve Fitting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <a class="skip" href="#solver">Skip to the solver</a>
+  <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+
+  <!-- ============ HEADER ============ -->
+  <header class="top">
+    <div class="tools" role="group" aria-label="Display options">
+      <button type="button" class="tool" id="tool-size" aria-label="Text size: normal. Press to make it larger.">
+        <span class="aa" aria-hidden="true">Aa</span><span class="tl">Text size</span>
+      </button>
+      <button type="button" class="tool" id="tool-motion" aria-pressed="true">
+        <span class="tl">Motion on</span>
+      </button>
+    </div>
+
+    <div class="hero-text">
+      <h1 id="title" aria-label="Connect the Dots">Connect the Dots</h1>
+      <p class="subtitle">Polynomial Curve Fitting</p>
+      <p class="lede">A short lesson, step by step. Drag some dots, see why guessing fails, build the equations, and let the solver do the rest.</p>
+      <div class="cta">
+        <a class="btn solid" href="#goal"><span class="lbl">Start the lesson</span></a>
+        <a class="btn ghost" href="#solver"><span class="lbl">Jump to the solver</span></a>
+      </div>
+    </div>
+
+    <!-- little animated sketch: four dots, one curve through them -->
+    <svg class="hero-art" viewBox="0 0 240 130" aria-hidden="true" focusable="false">
+      <path class="axis" pathLength="1" d="M14 112 H230"/>
+      <path class="axis" pathLength="1" d="M14 112 V8"/>
+      <path class="curve" pathLength="1" d="M26 92 C 52 92, 58 34, 86 34 S 128 84, 156 84 S 192 28, 220 28"/>
+      <circle class="dot d0" cx="26"  cy="92" r="6.5"/>
+      <circle class="dot d1" cx="86"  cy="34" r="6.5"/>
+      <circle class="dot d2" cx="156" cy="84" r="6.5"/>
+      <circle class="dot d3" cx="220" cy="28" r="6.5"/>
+    </svg>
+  </header>
+
+  <!-- ============ STEP NAV ============ -->
+  <nav class="steps-nav" aria-label="Lesson steps">
+    <ol>
+      <li><a href="#goal"><span class="n">1</span><span class="t">Goal</span></a></li>
+      <li><a href="#guess"><span class="n">2</span><span class="t">Guess</span></a></li>
+      <li><a href="#equations"><span class="n">3</span><span class="t">Equations</span></a></li>
+      <li><a href="#matrix"><span class="n">4</span><span class="t">Matrix</span></a></li>
+      <li><a href="#challenge"><span class="n">5</span><span class="t">Challenge</span></a></li>
+      <li><a href="#solver"><span class="n">6</span><span class="t">Solver</span></a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <!-- ============ 1. THE GOAL ============ -->
+    <section class="board reveal" id="goal" aria-labelledby="goal-h">
+      <h2 id="goal-h"><span class="badge">1</span><span class="chalk-title">The goal</span></h2>
+
+      <p class="lead">Given <b>n</b> points
+        <span class="m">{(x<sub>1</sub>, y<sub>1</sub>), (x<sub>2</sub>, y<sub>2</sub>), … (x<sub>n</sub>, y<sub>n</sub>)}</span>,
+        find a polynomial function <span class="m"><i>y</i> = <i>P</i>(<i>x</i>)</span> that passes through every one of them.</p>
+      <p class="side">A polynomial is a sum of powers of x with number coefficients, like <span class="m">2x³ − x + 5</span>.</p>
+
+      <p class="tip">Try it: drag the dots. The curve always goes through all of them.</p>
+
+      <div class="plot">
+        <canvas id="pg-canvas" tabindex="0" role="img"
+                aria-label="Playground: a curve through draggable dots. Press Enter to pick the next dot and use the arrow keys to move it."></canvas>
+      </div>
+
+      <div class="pg-info">
+        <p class="pg-rule">
+          <span class="pg-n" id="pg-n">4</span> dots <span class="arrow" aria-hidden="true">&rarr;</span>
+          degree <span class="pg-n" id="pg-deg">3</span>
+          <span class="pg-name" id="pg-name"></span>
+        </p>
+        <p class="math big" id="pg-form"></p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="pg-add"><span class="plus" aria-hidden="true">+</span><span class="lbl">Add dot</span></button>
+        <button type="button" class="btn ghost" id="pg-remove"><span class="lbl">Remove dot</span></button>
+        <button type="button" class="btn ghost" id="pg-shuffle"><span class="lbl">Surprise me</span></button>
+        <button type="button" class="btn ghost" id="pg-reset"><span class="lbl">Reset</span></button>
+      </div>
+      <p class="hint" id="pg-status" aria-live="polite">Drag a dot, or focus the picture and use Enter and the arrow keys.</p>
+    </section>
+
+    <!-- ============ 2. CAN WE JUST GUESS? ============ -->
+    <section class="board reveal" id="guess" aria-labelledby="guess-h">
+      <h2 id="guess-h"><span class="badge">2</span><span class="chalk-title">Can we just guess?</span></h2>
+
+      <p class="lead"><b>Example:</b> find a curve that passes through
+        <span class="m">(−1, 0)</span>, <span class="m">(0, 2)</span>, <span class="m">(4, 1)</span> and <span class="m">(2, 3)</span>.
+        That means <span class="m"><i>P</i>(−1) = 0</span>, <span class="m"><i>P</i>(0) = 2</span>,
+        <span class="m"><i>P</i>(4) = 1</span>, <span class="m"><i>P</i>(2) = 3</span>.</p>
+
+      <p class="tip">Test the two guesses from class at x = −1:</p>
+
+      <div class="fails">
+        <article class="fail">
+          <p class="fail-title">Guess 1: <span class="m"><i>P</i>(<i>x</i>) = <i>x</i><sup>2</sup> + 1</span></p>
+          <button type="button" class="btn ghost" data-test><span class="lbl">Test it at x = −1</span></button>
+          <div class="fail-work" hidden>
+            <p class="m work"><i>P</i>(−1) = (−1)<sup>2</sup> + 1 = <b>2</b></p>
+            <p>We needed <b>0</b>.</p>
+          </div>
+          <span class="stamp" aria-hidden="true">&#10007;</span>
+        </article>
+
+        <article class="fail">
+          <p class="fail-title">Guess 2: <span class="m"><i>P</i>(<i>x</i>) = 5<i>x</i><sup>3</sup> − 2<i>x</i><sup>2</sup> + <i>x</i></span></p>
+          <button type="button" class="btn ghost" data-test><span class="lbl">Test it at x = −1</span></button>
+          <div class="fail-work" hidden>
+            <p class="m work"><i>P</i>(−1) = 5(−1)<sup>3</sup> − 2(−1)<sup>2</sup> + (−1) = −5 − 2 − 1 = <b>−8</b></p>
+            <p>We needed <b>0</b>.</p>
+          </div>
+          <span class="stamp" aria-hidden="true">&#10007;</span>
+        </article>
+      </div>
+
+      <p class="fail-after" id="fail-after" hidden>Guessing almost never works. We need a method. Here is the key idea:</p>
+
+      <div class="rule-box" id="rule-box">
+        <span><b>n</b> points &rarr; polynomial of degree <b>n − 1</b></span>
+        <span class="rule-ex">Here n = 4, so the degree is 4 − 1 = 3:
+          <span class="m"><i>P</i>(<i>x</i>) = <i>ax</i><sup>3</sup> + <i>bx</i><sup>2</sup> + <i>cx</i> + <i>d</i></span></span>
+      </div>
+
+      <h3 class="sub">Now try to hit all four dots yourself</h3>
+      <p class="side">Turn the knobs for <i>a</i>, <i>b</i>, <i>c</i> and <i>d</i>. Four unknown numbers, four dots. Not so easy by luck!</p>
+
+      <div class="plot">
+        <canvas id="gs-canvas" role="img" aria-label="A curve you control with four sliders, and four target dots"></canvas>
+      </div>
+
+      <div class="gs-bar">
+        <div class="lights" id="gs-lights" aria-hidden="true"></div>
+        <p class="gs-msg" id="gs-msg" aria-live="polite"></p>
+      </div>
+      <p class="math big" id="gs-poly"></p>
+
+      <div class="knobs" id="knobs"></div>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="gs-reset"><span class="lbl">Reset knobs</span></button>
+        <button type="button" class="btn go" id="gs-reveal"><span class="lbl">Show me the exact answer</span></button>
+      </div>
+    </section>
+
+    <!-- ============ 3. ONE EQUATION PER POINT ============ -->
+    <section class="board reveal" id="equations" aria-labelledby="eq-h">
+      <h2 id="eq-h"><span class="badge">3</span><span class="chalk-title">One equation per point</span></h2>
+
+      <p class="lead">Since n = 4, we use a cubic with four unknown numbers:</p>
+      <p class="math big">
+        <span class="t"><i>P</i>(<i>x</i>) =</span>
+        <span class="t"><i>a</i><i>x</i><sup>3</sup></span>
+        <span class="t">+ <i>b</i><i>x</i><sup>2</sup></span>
+        <span class="t">+ <i>c</i><i>x</i></span>
+        <span class="t">+ <i>d</i></span>
+      </p>
+      <p class="lead">Every point has to make <span class="m"><i>P</i>(<i>x</i>) = <i>y</i></span> true. Plug each one in, and write down what you get.</p>
+
+      <div class="chips" id="eq-chips" aria-hidden="true"></div>
+      <div class="eq-stage" id="eq-stage"></div>
+      <p class="say" id="eq-say" aria-live="polite"></p>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="eq-back"><span class="lbl">&larr; Back</span></button>
+        <button type="button" class="btn ghost" id="eq-all"><span class="lbl">Show all</span></button>
+        <button type="button" class="btn go" id="eq-next"><span class="lbl">Next point</span></button>
+      </div>
+    </section>
+
+    <!-- ============ 4. MATRIX FORM ============ -->
+    <section class="board reveal" id="matrix" aria-labelledby="mx-h">
+      <h2 id="mx-h"><span class="badge">4</span><span class="chalk-title">Put it in a matrix</span></h2>
+
+      <p class="lead">The four boxed equations are a system that we can write as <span class="m"><i>A</i><i>x</i> = <i>b</i></span>.
+        Hover or tap a row to see which equation it came from.</p>
+
+      <div class="mform" id="mform"></div>
+      <p class="say mf-say" id="mf-say" aria-live="polite">Pick a row.</p>
+
+      <p class="lead">Now solve for the unknowns: <span class="m"><i>x</i> = <i>A</i><sup>−1</sup><i>b</i></span></p>
+      <p class="side">The solver below gets there with row operations (Gauss-Jordan elimination). The answer is the same as <span class="m"><i>A</i><sup>−1</sup><i>b</i></span>, and you can see every step.</p>
+
+      <details class="aug">
+        <summary>Show it as one augmented matrix</summary>
+        <div id="aug-matrix"></div>
+      </details>
+
+      <div class="actions">
+        <button type="button" class="btn go" id="matrix-solve"><span class="lbl">See the solver do this example &rarr;</span></button>
+      </div>
+    </section>
+
+    <!-- ============ 5. CHALLENGE ============ -->
+    <section class="board reveal" id="challenge" aria-labelledby="ch-h">
+      <h2 id="ch-h"><span class="badge">5</span><span class="chalk-title">Challenge: predict COVID-19 cases</span></h2>
+
+      <div class="cases-wrap">
+        <table class="cases">
+          <caption>Confirmed COVID-19 cases in the Philippines (DOH)</caption>
+          <tbody>
+            <tr><th scope="row">Date</th><td>March 31</td><td>April 15</td><td>April 30</td><td>May 15</td><td>May 31</td></tr>
+            <tr><th scope="row">Cases</th><td>2084</td><td>5453</td><td>8488</td><td>12091</td><td>18086</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="lead">Based on the table above, <b>predict the confirmed cases for June 15 and June 30.</b></p>
+
+      <ol class="how">
+        <li><b>Name the points.</b> Let x = 1 for March 31, so the first point is <span class="m">(1, 2084)</span>, then x = 2, 3, 4, 5.</li>
+        <li><b>Pick the degree.</b> 5 points, so degree 4: <span class="m"><i>P</i>(<i>x</i>) = <i>ax</i><sup>4</sup> + <i>bx</i><sup>3</sup> + <i>cx</i><sup>2</sup> + <i>dx</i> + <i>e</i></span></li>
+        <li><b>Solve and predict.</b> Find a, b, c, d, e. Then June 15 is x = 6 and June 30 is x = 7.</li>
+      </ol>
+
+      <div class="actions">
+        <button type="button" class="btn ghost" id="challenge-load"><span class="lbl">Load it in the solver</span></button>
+        <button type="button" class="btn go" id="challenge-solve"><span class="lbl">Solve it for me &rarr;</span></button>
+      </div>
+    </section>
+
+    <!-- ============ 6. SOLVER ============ -->
+    <div id="solver" class="workshop">
+      <div class="ws-head">
+        <h2><span class="badge">6</span><span>The solver</span></h2>
+        <p class="lead">Your turn. Pick a data set or type your own points. You get every step, the answer, a prediction box and a graph.</p>
+      </div>
+
+      <!-- INPUT -->
+      <section class="sheet reveal" id="input-section">
+        <h3 class="sheet-title">Input</h3>
+
+        <div class="data-pick">
+          <span class="dd-title" id="dataset-label">Data set</span>
+          <div class="dropdown" id="dataset"></div>
+        </div>
+        <p class="note" id="dataset-note"></p>
+
+        <table class="points" aria-label="Data points">
+          <thead>
+            <tr><th></th><th>x</th><th>y</th><th></th></tr>
+          </thead>
+          <tbody id="points-body"></tbody>
+        </table>
+
+        <div class="actions">
+          <button type="button" class="btn ghost" id="add-point"><span class="plus" aria-hidden="true">+</span><span class="lbl">Add point</span></button>
+          <button type="button" class="btn ghost" id="clear-points"><span class="lbl">Clear all</span></button>
+          <button type="button" class="btn solid" id="solve">
+            <span class="lbl">Solve</span>
+            <svg class="pencil" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+              <path d="M3 21l3.5-1L18.5 8a2.1 2.1 0 0 0-3-3L3.5 17 3 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M14 6.5l3 3" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </button>
+        </div>
+        <p class="error" id="error" role="alert"></p>
+      </section>
+
+      <!-- HISTORY -->
+      <section class="sheet reveal" id="history-sheet" aria-labelledby="history-h">
+        <div class="sheet-head">
+          <h3 class="sheet-title" id="history-h">History</h3>
+          <button type="button" class="btn ghost small" id="history-clear"><span class="lbl">Clear history</span></button>
+        </div>
+        <p class="note">Every set of points you solve is saved here, on this device only. Load one to edit it, or solve it again.</p>
+        <ul class="history" id="history-list"></ul>
+        <p class="empty" id="history-empty">Nothing yet. Solve something and it will show up here.</p>
+      </section>
+
+      <!-- OUTPUT -->
+      <div id="output" hidden>
+
+        <section class="final reveal" id="final-answer" aria-labelledby="final-h">
+          <h3 id="final-h">Final answer</h3>
+          <p class="math big" id="final-poly"></p>
+          <div id="final-preds"></div>
+          <p class="final-links"><a href="#steps-start">See every step &darr;</a></p>
+        </section>
+
+        <section class="sheet reveal" id="steps-start">
+          <h3 class="sheet-title">The setup</h3>
+          <p id="setup-text"></p>
+          <p class="math big" id="general-form"></p>
+        </section>
+
+        <section class="sheet reveal">
+          <h3 class="sheet-title">Plug in each point</h3>
+          <p class="note">Every point has to satisfy P(x) = y, so each one gives us an equation.</p>
+          <div id="equations-out"></div>
+        </section>
+
+        <section class="sheet reveal">
+          <h3 class="sheet-title">Solve for <span id="solve-vars"></span></h3>
+          <p class="note">We have as many equations as unknowns, so we can solve them with row operations (Gauss-Jordan elimination). Each row is one boxed equation from above. Cells that just changed flash yellow.</p>
+          <div id="matrix-steps"></div>
+        </section>
+
+        <section class="sheet answer reveal" data-fx="answer">
+          <h3 class="sheet-title">Solution</h3>
+          <div id="answer-values"></div>
+          <p class="math big" id="answer-poly"></p>
+          <div id="check"></div>
+        </section>
+
+        <section class="sheet reveal" id="predict-sheet">
+          <h3 class="sheet-title">Predict</h3>
+          <p class="note">Put any x into P(x) to see what the polynomial says. Predictions also show up on the graph.</p>
+          <div class="predict-row">
+            <label for="predict-x"><i>x</i> =</label>
+            <input type="text" id="predict-x" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="e.g. 6">
+            <button type="button" class="btn ghost" id="predict-add"><span class="lbl">Predict</span></button>
+          </div>
+          <p class="error" id="predict-error" role="alert"></p>
+          <ul class="predictions" id="prediction-list" aria-live="polite"></ul>
+          <p class="warn" id="predict-warn" hidden></p>
+        </section>
+
+        <section class="sheet reveal" data-fx="graph">
+          <div class="sheet-head">
+            <h3 class="sheet-title">Graph</h3>
+            <button type="button" class="btn ghost small" id="replay"><span class="lbl">Replay</span><span class="spin" aria-hidden="true">&#8635;</span></button>
+          </div>
+          <canvas id="graph" role="img" aria-label="Graph of the fitted polynomial"></canvas>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <p>Made by <strong class="credit">dawinan</strong> and <strong class="credit">dimaro</strong></p>
+  </footer>
+
+  <noscript><p style="text-align:center">This page needs JavaScript to solve the equations.</p></noscript>
+  <script src="script.js" defer></script>
+</body>
+</html>
