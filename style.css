@@ -2004,3 +2004,99 @@ textarea:focus {
 .check .off { color: var(--muted); }
 
 @media print { .method { display: none; } }
+
+/* ============================================================
+   Walkthrough: "How we got the answer" (inside the Solution card)
+   Every row operation explained in words, grouped by column.
+   ============================================================ */
+
+.walk {
+  margin: var(--s3) 0 0;
+  padding-top: var(--s3);
+  border-top: 2px dashed var(--line);
+}
+.walk-title {
+  margin: 0 0 var(--s2);
+  font-family: var(--hand);
+  font-size: clamp(1.6rem, 5.5vw, 2rem);
+  line-height: 1.1;
+}
+.wk-intro { margin: 0 0 var(--s2); }
+.wk-list { margin: 0 0 var(--s2); padding-left: 1.4rem; }
+.wk-list li { margin-bottom: var(--s1); }
+
+/* one box per column, with the column's pen color on the left */
+.wk-group {
+  margin: 0 0 var(--s3);
+  padding: var(--s2) var(--s2) var(--s2) var(--s3);
+  background: #fff;
+  border: var(--bw) solid var(--line);
+  border-left: 6px solid var(--pen, var(--ink));
+  border-radius: var(--r);
+}
+.wk-col-title {
+  margin: 0 0 var(--s2);
+  font-family: var(--hand);
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.wk-col-title i { font-family: var(--math); }
+
+.wk-step {
+  margin: 0 0 var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px dashed var(--line);
+}
+.wk-step:last-of-type { border-bottom: 0; }
+
+.wk-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0 0 var(--s1);
+}
+.wk-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.3rem;
+  color: #fff;
+  background: var(--pen, var(--ink));
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.wk-op { font-family: var(--math); font-weight: 600; overflow-wrap: anywhere; }
+
+.wk-say { margin: 0 0 var(--s1); }
+.wk-lbl { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+
+.wk-rows { display: grid; gap: var(--s1); }
+.wk-rows .wk-lbl { display: inline-block; min-width: 6.5rem; }
+
+/* a row written as an equation */
+.wk-eq {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.1rem var(--s1);
+  font-family: var(--math);
+  background: #f4f7fa;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+.wk-eq i { font-style: italic; }
+
+.wk-done { margin: var(--s2) 0 var(--s1); font-weight: 600; color: #1f6b3a; }
+.wk-done .ok { margin-right: var(--s1); color: var(--good); font-weight: 700; }
+
+.wk-final { border-left-color: var(--good); background: #f1faf4; }
+.wk-read { margin: 0 0 var(--s2); padding-left: 1.4rem; font-family: var(--math); }
+.wk-read li { margin-bottom: 2px; }
+.wk-read b { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 30rem) {
+  .wk-rows .wk-lbl { display: block; }
+}
+@media print { .walk details > summary { display: block; } }
