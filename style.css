@@ -62,6 +62,7 @@ html {
   text-size-adjust: 100%;
 }
 
+/* page background = graph paper made with CSS lines (no image) */
 body {
   margin: 0;
   color: var(--ink);
@@ -91,6 +92,7 @@ footer {
    Keyframes
    ============================================================ */
 
+/* ANIMATION rise: things slide up and fade in */
 @keyframes rise {
   from { opacity: 0; transform: translateY(18px); }
   to   { opacity: 1; transform: none; }
@@ -99,6 +101,7 @@ footer {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: none; }
 }
+/* ANIMATION leave: a row shrinks away when deleted */
 @keyframes leave {
   to { opacity: 0; transform: translateX(-16px) scale(0.96); }
 }
@@ -107,6 +110,7 @@ footer {
   65%  { opacity: 1; transform: scale(1.12); }
   100% { opacity: 1; transform: scale(1); }
 }
+/* ANIMATION drop: title letters fall in */
 @keyframes drop {
   0%   { opacity: 0; transform: translateY(-0.7em) rotate(-8deg); }
   55%  { opacity: 1; transform: translateY(0.07em) rotate(2deg); }
@@ -115,6 +119,7 @@ footer {
 @keyframes draw {
   to { stroke-dashoffset: 0; }
 }
+/* ANIMATION grow: things pop in */
 @keyframes grow {
   from { transform: scaleX(0); }
   to   { transform: scaleX(1); }
@@ -123,6 +128,7 @@ footer {
   from { background-size: 0% 100%; }
   to   { background-size: 100% 100%; }
 }
+/* ANIMATION underline: a line gets drawn */
 @keyframes underline {
   from { background-size: 0% 3px; }
   to   { background-size: 100% 3px; }
@@ -134,6 +140,7 @@ footer {
   60% { transform: translateX(-4px); }
   80% { transform: translateX(3px); }
 }
+/* ANIMATION flash: yellow flash for changed cells */
 @keyframes flash {
   from { background-color: #ffd95a; }
   to   { background-color: transparent; }
@@ -142,6 +149,7 @@ footer {
   from { opacity: 0; transform: scaleY(0.6) translateY(-6px); }
   to   { opacity: 1; transform: none; }
 }
+/* ANIMATION write: the sketch in the header draws itself */
 @keyframes write {
   0%, 100% { transform: translate(0, 0) rotate(0); }
   25% { transform: translate(2px, -1px) rotate(10deg); }
@@ -151,6 +159,7 @@ footer {
   from { transform: scale(0); opacity: 0.28; }
   to   { transform: scale(1); opacity: 0; }
 }
+/* ANIMATION flip */
 @keyframes flip {
   from { opacity: 0; transform: translateY(0.6em); }
   to   { opacity: 1; transform: none; }
@@ -159,6 +168,7 @@ footer {
   0%   { opacity: 1; transform: translate(0, 0) scale(1); }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
 }
+/* ANIMATION bob: little up and down */
 @keyframes bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
@@ -176,6 +186,7 @@ footer {
   padding-bottom: var(--s3);
 }
 
+/* TITLE: Connect the Dots */
 .top h1 {
   margin: 0;
   font-family: var(--hand);
@@ -209,6 +220,7 @@ footer {
   color: var(--accent);
   animation: rise-sm 0.6s var(--ease) 0.7s both;
 }
+/* subtitle: Polynomial Curve Fitting */
 .subtitle::after {
   content: "";
   position: absolute;
@@ -228,6 +240,7 @@ footer {
 }
 
 /* hero sketch */
+/* little sketch in the header corner */
 .hero-art {
   width: min(100%, 15rem);
   height: auto;
@@ -273,6 +286,7 @@ footer {
 
 main { padding-bottom: var(--s3); }
 
+/* SHEET: the white paper boxes (input, history, results) */
 .sheet {
   position: relative;
   min-width: 0;
@@ -328,6 +342,7 @@ main { padding-bottom: var(--s3); }
 }
 .sheet-head .sheet-title { margin: 0; }
 
+/* small gray helper text */
 .note {
   margin: 0 0 var(--s2);
   font-size: 0.95rem;
@@ -349,6 +364,7 @@ input[type="text"],
   touch-action: manipulation;
 }
 
+/* INPUT BOXES for x and y */
 input[type="text"] {
   width: 100%;
   min-width: 0;
@@ -388,6 +404,7 @@ summary:focus-visible {
 
 .dropdown { position: relative; min-width: 0; }
 
+/* DROPDOWN button (the custom one) */
 .dd-btn {
   width: 100%;
   display: flex;
@@ -444,6 +461,7 @@ summary:focus-visible {
 }
 .dd-list[hidden] { display: none; }
 
+/* DROPDOWN items in the list */
 .dd-item {
   position: relative;
   display: flex;
@@ -472,6 +490,7 @@ summary:focus-visible {
    Points table
    ============================================================ */
 
+/* POINTS TABLE where you type x and y */
 .points {
   width: 100%;
   table-layout: fixed;
@@ -513,6 +532,7 @@ summary:focus-visible {
 .points tr.enter td { animation: rise-sm 0.4s var(--ease) calc(var(--i, 0) * 70ms) both; }
 .points tr.leaving td { animation: leave 0.22s ease-in both; }
 
+/* the x button that removes a row */
 .remove {
   width: var(--control);
   padding: 0;
@@ -537,6 +557,7 @@ summary:focus-visible {
    Controls: sticker buttons
    ============================================================ */
 
+/* row of buttons (add point, clear, solve) */
 .actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -562,6 +583,7 @@ summary:focus-visible {
 }
 
 /* highlighter that swipes across on hover */
+/* STICKER BUTTONS. lift on hover, press flat on click */
 .btn::before {
   content: "";
   position: absolute;
@@ -629,6 +651,7 @@ summary:focus-visible {
   animation: ripple 0.6s ease-out forwards;
 }
 
+/* error message (shakes) */
 .error {
   min-height: 1.5em;
   margin: var(--s2) 0 0;
@@ -659,6 +682,7 @@ sup { font-size: 0.7em; line-height: 0; }
 .eq-block { margin: 0 0 var(--s3); }
 .eq-block:last-child { margin-bottom: 0; }
 
+/* EQUATION line. wraps on phones so no sideways scroll */
 .eq-line {
   margin: 0 0 var(--s1);
   font-family: var(--math);
@@ -672,6 +696,7 @@ sup { font-size: 0.7em; line-height: 0; }
   gap: var(--s2);
 }
 
+/* the boxed equation with the colored pen border */
 .eq-box {
   flex: 0 1 auto;
   min-width: 0;
@@ -712,6 +737,7 @@ sup { font-size: 0.7em; line-height: 0; }
 .ink-7 { --pen: var(--pen-7); }
 
 /* the point inside P(x) gets underlined in its pen color */
+/* the underline under the point, same pen color as the box */
 .eq-line .pt {
   background: linear-gradient(var(--pen), var(--pen)) no-repeat left bottom / 100% 3px;
 }
@@ -729,6 +755,7 @@ details {
   padding: var(--s2) 0 0;
   border-top: 1px solid var(--line);
 }
+/* folded boxes (row operations) */
 summary {
   display: flex;
   align-items: center;
@@ -748,6 +775,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 details[open] > summary { margin-bottom: var(--s2); }
 details > .step:last-child { margin-bottom: 0; }
 
+/* MATRIX box. scrolls inside itself if it's too wide */
 .matrix-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -784,6 +812,7 @@ table.matrix {
    Answer
    ============================================================ */
 
+/* SOLUTION card (a, b, c, d) */
 .answer {
   border-color: var(--good);
   box-shadow: 4px 4px 0 #bfe3cb;
@@ -795,6 +824,7 @@ table.matrix {
   gap: var(--s1);
   margin: 0 0 var(--s2);
 }
+/* each answer value */
 .value {
   padding: 0.25rem var(--s2);
   border: 2px solid var(--good);
@@ -819,6 +849,7 @@ table.matrix {
 .answer.in .math.big { animation: rise-sm 0.6s var(--ease) 0.7s forwards; }
 
 .check { margin-top: var(--s2); font-size: 0.95rem; }
+/* the check list (put x back in) */
 .check ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
@@ -846,6 +877,7 @@ table.matrix {
   pointer-events: none;
   z-index: 3;
 }
+/* colored dots that fly out of the Solution heading */
 .burst span {
   position: absolute;
   width: 9px;
@@ -873,6 +905,7 @@ canvas {
    Footer
    ============================================================ */
 
+/* FOOTER: Made by dawinan and dimaro */
 footer {
   padding-top: var(--s2);
   padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px));
@@ -903,6 +936,7 @@ footer strong { color: var(--ink); font-weight: 700; }
   .actions .btn.solid { margin-left: auto; min-width: 10rem; }
 }
 
+/* BIGGER SCREENS: wider layout, Solve button on the right */
 @media (min-width: 64rem) {
   :root { --wrap: 54rem; }
 }
@@ -924,6 +958,7 @@ footer strong { color: var(--ink); font-weight: 700; }
 
 html[data-motion="off"] *,
 html[data-motion="off"] *::before,
+/* MOTION OFF: turns every animation off */
 html[data-motion="off"] *::after {
   animation-duration: 0.01ms !important;
   animation-delay: 0s !important;
@@ -950,6 +985,7 @@ html[data-motion="off"] *::after {
    Print
    ============================================================ */
 
+/* PRINT: clean paper version */
 @media print {
   body { background: #fff; }
   .actions, .remove, .data-pick, #input-section, .hero-art, .btn, .steps-nav, .tools, .progress, .board { display: none; }
@@ -978,6 +1014,7 @@ html[data-size="2"] { font-size: 130%; }
 
 [hidden] { display: none !important; }
 
+/* text only screen readers can see */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1002,6 +1039,7 @@ html[data-size="2"] { font-size: 130%; }
 }
 .skip:focus { left: var(--s2); }
 
+/* progress line at the very top */
 .progress {
   position: fixed;
   inset: 0 0 auto 0;
@@ -1019,6 +1057,7 @@ html[data-size="2"] { font-size: 130%; }
 
 /* ---------- display tools (text size, motion) ---------- */
 
+/* buttons for text size and motion */
 .tools {
   grid-column: 1 / -1;
   display: flex;
@@ -1054,6 +1093,7 @@ html[data-size="2"] { font-size: 130%; }
 
 /* ---------- sticky step bar ---------- */
 
+/* STEP BAR that stays at the top while you scroll */
 .steps-nav {
   position: sticky;
   top: 0;
@@ -1149,6 +1189,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
 }
 .board > :last-child { margin-bottom: 0; }
 
+/* CHALKBOARD titles (the chalk writing effect) */
 .board h2 {
   display: flex;
   align-items: center;
@@ -1168,6 +1209,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
   color: var(--chalk-y);
 }
 
+/* step number badge */
 .badge {
   flex: none;
   display: grid;
@@ -1195,6 +1237,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
 .board .hint { margin: var(--s2) 0 0; font-size: 0.9rem; color: var(--chalk-dim); min-height: 1.4em; }
 
 .board b { color: #fff; }
+/* math text on the board */
 .m {
   font-family: var(--math);
   padding: 0 0.3em;
@@ -1227,6 +1270,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
 .btn:disabled::before { display: none; }
 
+/* canvas pictures in the lessons */
 .board canvas {
   height: 18rem;
   background: transparent;
@@ -1250,6 +1294,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
   margin: 0;
   font-size: 1.25rem;
 }
+/* lesson 1: dot counter */
 .pg-n {
   display: inline-block;
   min-width: 1ch;
@@ -1269,6 +1314,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
   gap: var(--s2);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
+/* lesson 2: the wrong guess cards */
 .fail {
   position: relative;
   overflow: hidden;
@@ -1296,6 +1342,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
 
 .fail-after { margin: var(--s3) 0 var(--s2); font-family: var(--hand); font-size: 1.5rem; color: var(--chalk-y); animation: rise-sm 0.4s var(--ease); }
 
+/* lesson 2: 'n points -> degree n-1' box */
 .rule-box {
   display: grid;
   gap: var(--s1);
@@ -1321,6 +1368,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
   margin: var(--s2) 0 0;
 }
 .lights { display: flex; gap: 0.5rem; }
+/* lesson 2: light that turns on when the curve hits a dot */
 .light {
   width: 1.2rem;
   height: 1.2rem;
@@ -1341,6 +1389,7 @@ section[id], .workshop { scroll-margin-top: 4.25rem; }
 .knob label { font-family: var(--math); font-size: 1.5rem; text-align: center; color: var(--pen); }
 .knob output { font-family: var(--math); text-align: right; font-variant-numeric: tabular-nums; }
 
+/* lesson 2: the sliders (knobs) */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -1396,6 +1445,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(
   transition: background 0.25s, color 0.25s, opacity 0.25s, transform 0.3s var(--spring);
 }
 .chip.done { opacity: 1; background: color-mix(in srgb, var(--pen) 28%, transparent); }
+/* lesson 3: the point chips (active one) */
 .chip.active {
   opacity: 1;
   color: #1d2124;
@@ -1423,6 +1473,7 @@ input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(
 
 /* ---------- 4. matrix form ---------- */
 
+/* lesson 4: matrix form */
 .mform {
   display: flex;
   flex-wrap: wrap;
@@ -1443,6 +1494,7 @@ table.mf {
   font-family: var(--math);
   font-size: clamp(1rem, 4vw, 1.2rem);
 }
+/* lesson 4: matrix cells (they light up on hover) */
 .mf td {
   padding: 0.4rem 0.8rem;
   text-align: right;
@@ -1476,6 +1528,7 @@ details.aug summary { color: var(--chalk); }
   color: #111;
   background: #fff;
 }
+/* lesson 5: COVID table */
 .cases caption {
   padding: 0.5rem;
   color: #fff;
@@ -1495,6 +1548,7 @@ details.aug summary { color: var(--chalk); }
   list-style: none;
   counter-reset: how;
 }
+/* lesson 5: how-to steps */
 .how li {
   position: relative;
   padding: var(--s2) var(--s2) var(--s2) 3rem;
@@ -1526,6 +1580,7 @@ details.aug summary { color: var(--chalk); }
 
 .workshop { margin-top: var(--s4); }
 .ws-head { margin-bottom: var(--s3); }
+/* solver heading */
 .ws-head h2 {
   display: flex;
   align-items: center;
@@ -1558,6 +1613,7 @@ details.aug summary { color: var(--chalk); }
   list-style: none;
 }
 .predictions:empty { display: none; }
+/* PREDICT box */
 .pred {
   display: flex;
   align-items: center;
@@ -1579,6 +1635,7 @@ details.aug summary { color: var(--chalk); }
 }
 .pred-expr { flex: 1; min-width: 0; font-family: var(--math); font-size: 1.15rem; overflow-wrap: anywhere; }
 .pred-expr b { font-variant-numeric: tabular-nums; }
+/* the x you want to predict */
 .pred-x {
   flex: none;
   width: 2.25rem;
@@ -1613,6 +1670,7 @@ a.btn { text-decoration: none; }
 
 #history-sheet { --u: var(--pen-4); }
 
+/* HISTORY panel (saved point sets) */
 .history {
   display: grid;
   gap: var(--s2);
@@ -1662,6 +1720,7 @@ a.btn { text-decoration: none; }
   box-shadow: 4px 4px 0 #bfe3cb;
   scroll-margin-top: 1rem;
 }
+/* FINAL ANSWER card (green, top of results) */
 .final h3 {
   margin: 0 0 var(--s1);
   font-family: var(--hand);
@@ -1680,6 +1739,7 @@ a.btn { text-decoration: none; }
   padding: 0;
   list-style: none;
 }
+/* predictions inside the final answer card */
 .final-list li {
   display: flex;
   flex-wrap: wrap;
@@ -1697,3 +1757,250 @@ a.btn { text-decoration: none; }
 .final-list .pred-tag { font-family: var(--body); }
 .final-links { margin: var(--s2) 0 0; font-size: 0.95rem; }
 .final-links a { color: var(--accent); font-weight: 600; }
+
+/* ============================================================
+   Lots of points (no limit): counter, paste box, wider results
+   ============================================================ */
+
+/* small numbers under a letter, like a9, a8 ... a0 */
+sub { line-height: 0; }
+
+/* "7 points -> degree 6" under the input table */
+.count {
+  margin: var(--s2) 0;
+  font-family: var(--math);
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* paste box */
+/* paste box for lots of points */
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 8rem;
+  padding: var(--s2);
+  resize: vertical;
+  color: var(--ink);
+  background: #fff;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  font: inherit;
+  font-family: var(--math);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  touch-action: manipulation;
+  transition: border-color 0.15s, box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
+}
+textarea:hover { border-color: var(--muted); }
+textarea:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translate(-1px, -1px);
+}
+
+/* paste box buttons */
+.paste-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.paste-msg { font-weight: 600; color: var(--good); }
+.paste-msg.bad { color: var(--bad); }
+
+/* the "Show 20 more" buttons under the row operations */
+.more-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0 0 var(--s2);
+}
+.more-steps:empty { margin: 0; }
+
+/* things that are only built when you open them */
+.lazy-body > :last-child { margin-bottom: 0; }
+
+.graph-note { margin: var(--s2) 0 0; }
+
+/* Results grow with the number of points. The script sets data-scale on
+   #output: "normal" (8 points or fewer), "wide" (9 to 20), "xl" (21+).
+   On bigger screens the box breaks out of the narrow page column and is
+   centered again, so the equations, matrices and graph get more room. */
+@media (min-width: 52rem) {
+  #output[data-scale="wide"] { --out: 72rem; }
+  #output[data-scale="xl"] { --out: 96rem; }
+
+  #output[data-scale="wide"],
+  #output[data-scale="xl"] {
+    --out-w: min(var(--out), 100vw - 2 * var(--side) - 1rem);
+    width: var(--out-w);
+    margin-left: calc(50% - var(--out-w) / 2);
+  }
+}
+
+/* with more room, the equations sit side by side instead of in one long list */
+#output[data-scale="wide"] #equations-out,
+#output[data-scale="wide"] #equations-out .lazy-body,
+#output[data-scale="xl"] #equations-out,
+#output[data-scale="xl"] #equations-out .lazy-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--s3);
+}
+#output[data-scale="wide"] #equations-out > details,
+#output[data-scale="xl"] #equations-out > details { grid-column: 1 / -1; }
+#output[data-scale="wide"] .eq-block,
+#output[data-scale="xl"] .eq-block { margin: 0; min-width: 0; }
+
+/* A term like 18147938995722229825035501303900985a44 can be wider than the
+   whole screen when there are lots of points. As an inline-block it stays in
+   one piece while it fits, and only breaks inside itself if it really has to. */
+/* results area for lots of points */
+#output .t {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+}
+
+.more-count { align-self: center; font-size: 0.9rem; color: var(--muted); }
+
+/* when "Solve" scrolls to the results, keep the heading below the sticky step bar */
+#output { scroll-margin-top: 4.5rem; }
+
+/* ============================================================
+   Method picker: through every point / best-fit (least squares)
+   ============================================================ */
+
+/* fieldset reset, so it looks like the other boxes on the sheet */
+.method {
+  margin: var(--s3) 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.method legend {
+  padding: 0;
+  margin-bottom: var(--s1);
+  font-weight: 600;
+}
+
+/* two big choices side by side (stacked on small phones) */
+.method-opts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--s1);
+}
+.mopt { position: relative; display: block; }
+
+/* the real radio is hidden but still works with keyboard and screen readers */
+.mopt input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mbox {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 44px;
+  padding: 0.55rem var(--s2);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  background: var(--sheet);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.mbox small { color: var(--muted); }
+.mopt input:checked + .mbox {
+  border-color: var(--accent);
+  background: #eef4ff;
+  box-shadow: 3px 3px 0 var(--accent);
+  transform: translate(-1px, -1px);
+}
+.mopt input:focus-visible + .mbox {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .mopt input:not(:checked):hover + .mbox { border-color: var(--ink); }
+}
+
+/* degree picker: - 2 + */
+.degree-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+.degree-row[hidden] { display: none; }
+.degree-name { font-weight: 600; }
+.stepper {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--sheet);
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+.stepper:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--ink); }
+.stepper:active:not(:disabled) { transform: none; box-shadow: none; }
+.stepper:disabled { opacity: 0.4; cursor: not-allowed; }
+.stepper:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.degree-out {
+  min-width: 2ch;
+  text-align: center;
+  font-family: var(--hand);
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.degree-hint { flex: 1 1 12rem; color: var(--muted); font-size: 0.95rem; }
+
+/* the "which one should I use" table */
+.compare { margin-top: var(--s2); }
+.cmp {
+  width: 100%;
+  border-collapse: collapse;
+  margin: var(--s1) 0;
+  font-size: 0.95rem;
+}
+.cmp th, .cmp td {
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: var(--bw) solid var(--line);
+}
+.cmp th { color: var(--muted); font-weight: 600; }
+
+/* the "how good is the fit" lines after a best-fit solve */
+.fit-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--s1);
+  margin: var(--s1) 0;
+}
+.fit-stats div {
+  padding: 0.5rem var(--s2);
+  border: var(--bw) solid var(--line);
+  border-radius: var(--r);
+  background: var(--sheet);
+}
+.fit-stats small { display: block; color: var(--muted); }
+.fit-stats b { font-variant-numeric: tabular-nums; }
+.check .off { color: var(--muted); }
+
+@media print { .method { display: none; } }
