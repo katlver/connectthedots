@@ -813,13 +813,18 @@ function gaussJordan(M) {
 
     if (p !== col) {
       [M[p], M[col]] = [M[col], M[p]];
-      steps.push({ text: `Swap R${col + 1} and R${p + 1}`, m: snap(), hl: col });
+      /* kind, col, a, b: extra info so the walkthrough can explain the step in words */
+      steps.push({ kind: "swap", col, a: col, b: p, text: `Swap R${col + 1} and R${p + 1}`, m: snap(), hl: col });
     }
 
     const pivot = M[col][col];
     if (!pivot.eq(new Frac(1n))) {
       M[col] = M[col].map((v) => v.div(pivot));
       steps.push({
+        kind: "scale",
+        col,
+        r: col,
+        pivot,
         text: `R${col + 1} \u2190 R${col + 1} \u00f7 ${show(pivot)}`,
         m: snap(),
         hl: col,
@@ -833,6 +838,10 @@ function gaussJordan(M) {
       M[r] = M[r].map((v, j) => v.sub(f.mul(M[col][j])));
       const sign = f.isNeg() ? "+" : "\u2212";
       steps.push({
+        kind: "elim",
+        col,
+        r,
+        f,
         text: `R${r + 1} \u2190 R${r + 1} ${sign} ${show(f.abs())} \u00b7 R${col + 1}`,
         m: snap(),
         hl: r,
@@ -840,6 +849,159 @@ function gaussJordan(M) {
     }
   }
   return { ok: true, steps };
+}
+
+/* ============================================================
+   7b. The walkthrough: every row operation explained in words
+   (it goes inside the Solution card, under the final polynomial)
+   ============================================================ */
+
+// a number for the sentences: whole numbers and short fractions stay exact
+function sayNum(f) {
+  if (f.isInt()) {
+    const t = f.n.toString();
+    return fixMinus(t.length <= 15 ? t : decimal(f));
+  }
+  const fr = fraction(f);
+  return fixMinus(fr.length <= 14 ? fr : decimal(f));
+}
+
+// same, but negatives get brackets so "5 - (-3)" is easy to read
+const bracket = (f) => (f.isNeg() ? `(${sayNum(f)})` : sayNum(f));
+
+// one matrix row written as an equation, like  3a + 2b = 7
+const wkRow = (row, k) =>
+  `<span class="wk-eq">${linearHTML(row.slice(0, k))} <span class="t">= ${sayNum(row[k])}</span></span>`;
+
+// WALKTHROUGH for the matrix way (through every point, or best fit).
+// o = { fitting, n, k, matrix, steps, coefs }
+function walkthroughHTML(o) {
+  const { fitting, n, k, matrix, steps, coefs } = o;
+  const R = (r) => `<b>R${r + 1}</b>`;
+  const nm = (i) => `<i>${coefName(i, k)}</i>`;
+
+  let html = `<div class="walk"><h4 class="walk-title">How we got the answer</h4>`;
+
+  /* where the starting rows come from */
+  html += fitting
+    ? `<p class="wk-intro">A best-fit curve cannot touch every point, so the ${n} equations (one per point) cannot all be true at once.
+        To find the best compromise we multiply both sides by the transpose of the matrix. That gives the <b>normal equations</b>:
+        ${k} equations for ${k} unknowns, where every number is a sum over all ${n} points.
+        For example, ${R(0)} is ${wkRow(matrix[0], k)}.</p>`
+    : `<p class="wk-intro">Each point gave one equation, so each row of the starting matrix is one equation: the numbers in front of
+        ${unknownList(k)}, then <i>= y</i>. For example, ${R(0)} is ${wkRow(matrix[0], k)}.</p>`;
+
+  /* the plan */
+  html += `<p class="wk-intro"><b>The plan.</b> We want every row to say just one letter equals one number, like ${nm(0)} = 3.
+      We work one column at a time. First we make the <b>pivot</b> (the number on the diagonal) equal to 1.
+      Then we use that row to turn every other number in the column into 0.
+      We only use three moves: swap two rows, divide a row by a number, or subtract a multiple of one row from another.
+      None of them change the answer.</p>`;
+
+  /* one box per column, with a sentence for every step */
+  const buildGroups = () => {
+    let out = "";
+    for (let col = 0; col < k; col++) {
+      const list = [];
+      steps.forEach((s, i) => { if (s.col === col) list.push(i); });
+      const hasScale = list.some((i) => steps[i].kind === "scale");
+      let pivotNoted = false;
+      const pivotNote = `<p class="wk-say">The pivot in ${R(col)} (the number under ${nm(col)}) is already 1, so we keep it.</p>`;
+
+      out += `<div class="wk-group ink-${col % 8}"><h5 class="wk-col-title">Column ${nm(col)}</h5>`;
+
+      list.forEach((i) => {
+        const s = steps[i];
+        const before = i === 0 ? matrix : steps[i - 1].m;
+        let say = "";
+        let rows = "";
+
+        if (s.kind === "swap") {
+          say = `Look at column ${nm(col)}. The pivot spot in ${R(s.a)} is 0, and we cannot use 0 to clear anything.
+                 ${R(s.b)} has a number there that is not 0, so swap ${R(s.a)} and ${R(s.b)}.`;
+          rows = `<div><span class="wk-lbl">${R(s.a)} is now</span> ${wkRow(s.m[s.a], k)}</div>
+                  <div><span class="wk-lbl">${R(s.b)} is now</span> ${wkRow(s.m[s.b], k)}</div>`;
+        } else if (s.kind === "scale") {
+          say = `The pivot in ${R(s.r)} is ${sayNum(s.pivot)}, but we want it to be 1.
+                 So divide every number in ${R(s.r)} by ${sayNum(s.pivot)}.`;
+          rows = `<div><span class="wk-lbl">${R(s.r)} was</span> ${wkRow(before[s.r], k)}</div>
+                  <div><span class="wk-lbl">${R(s.r)} is now</span> ${wkRow(s.m[s.r], k)}</div>`;
+        } else {
+          if (!hasScale && !pivotNoted) { out += pivotNote; pivotNoted = true; }
+          const neg = s.f.isNeg();
+          const fa = s.f.abs();
+          const op = neg ? "+" : "\u2212";
+          const rhsBefore = before[s.r][k];
+          const rhsPivot = s.m[s.col][k];
+          say = `In ${R(s.r)}, the number under ${nm(col)} is ${sayNum(s.f)}, but we want 0.
+                 So ${neg ? "add" : "subtract"} ${sayNum(fa)} \u00d7 ${R(s.col)} ${neg ? "to" : "from"} ${R(s.r)}, number by number across the whole row.
+                 Under ${nm(col)} that gives ${sayNum(s.f)} ${op} ${sayNum(fa)} \u00d7 1 = 0.
+                 The right-hand side changes too: ${sayNum(rhsBefore)} ${op} ${sayNum(fa)} \u00d7 ${bracket(rhsPivot)} = ${sayNum(s.m[s.r][k])}.`;
+          rows = `<div><span class="wk-lbl">${R(s.r)} was</span> ${wkRow(before[s.r], k)}</div>
+                  <div><span class="wk-lbl">${R(s.r)} is now</span> ${wkRow(s.m[s.r], k)}</div>`;
+        }
+
+        out += `<div class="wk-step">
+            <p class="wk-head"><span class="wk-n">${i + 1}</span><span class="wk-op">${s.text}</span></p>
+            <p class="wk-say">${say}</p>
+            <div class="wk-rows">${rows}</div>
+          </div>`;
+      });
+
+      if (!hasScale && !pivotNoted) out += pivotNote;
+      if (!list.length) out += `<p class="wk-say">Nothing to do here: column ${nm(col)} is already finished.</p>`;
+
+      out += `<p class="wk-done"><span class="ok">\u2713</span> Column ${nm(col)} is finished: ${R(col)} has a 1 under ${nm(col)}, and every other row has a 0 there.</p>`;
+      if (list.length && k <= 8) {
+        const prevM = list[0] === 0 ? matrix : steps[list[0] - 1].m;
+        out += `<p class="wk-lbl">The matrix after this column</p>${matrixHTML(steps[list[list.length - 1]].m, -1, prevM)}`;
+      }
+      out += `</div>`;
+    }
+    return out;
+  };
+
+  if (!steps.length) {
+    html += `<p class="wk-say">The matrix already had 1s on the diagonal and 0s everywhere else, so no row operations were needed.</p>`;
+  } else if (steps.length > 60) {
+    html += lazyDetails(`Show every step explained (${steps.length.toLocaleString("en-US")})`, buildGroups);
+  } else {
+    html += buildGroups();
+  }
+
+  /* reading the answer off the finished matrix */
+  html += `<div class="wk-group wk-final"><h5 class="wk-col-title">Reading the answer</h5>
+      <p class="wk-say">Now every row says one letter equals one number, so we just read them off:</p>
+      <ul class="wk-read">` +
+    coefs
+      .slice(0, 24)
+      .map((c, i) => `<li>${R(i)} says ${nm(i)} = <b>${sayNum(c)}</b></li>`)
+      .join("") +
+    (k > 24 ? `<li>\u2026 and so on for the other ${k - 24} unknowns.</li>` : "") +
+    `</ul>
+      <p class="wk-say">Put these numbers back into <i>P</i>(<i>x</i>) and you get the polynomial at the top of this card.
+      ${fitting
+        ? "It does not touch every point. It is the curve that makes the total squared error as small as possible."
+        : "The check below puts every x back in to prove it hits every y."}</p></div></div>`;
+  return html;
+}
+
+// WALKTHROUGH for big sets (Newton's divided differences, no row operations)
+function walkthroughNewtonHTML(n) {
+  return `<div class="walk"><h4 class="walk-title">How we got the answer</h4>
+    <p class="wk-intro">With ${n} points, row operations would take about ${(n * n).toLocaleString("en-US")} steps, too many to read.
+      So the solver uses another method that gives the very same polynomial (only one polynomial of degree ${n - 1} goes through ${n} points).
+      It works in three stages, always with exact fractions:</p>
+    <ol class="wk-list">
+      <li><b>Divided differences.</b> Start with the y values. Then take the difference between neighbours and divide by the gap between their x values,
+        like (<i>y</i><sub>2</sub> \u2212 <i>y</i><sub>1</sub>) \u00f7 (<i>x</i><sub>2</sub> \u2212 <i>x</i><sub>1</sub>). Repeat on the new list, again and again, until one number is left.
+        The first number of every list is a Newton coefficient.</li>
+      <li><b>Newton form.</b> Use them to write
+        <span class="wk-eq"><i>P</i>(<i>x</i>) = <i>c</i><sub>0</sub> + <i>c</i><sub>1</sub>(<i>x</i> \u2212 <i>x</i><sub>1</sub>) + <i>c</i><sub>2</sub>(<i>x</i> \u2212 <i>x</i><sub>1</sub>)(<i>x</i> \u2212 <i>x</i><sub>2</sub>) + \u22ef</span>.
+        This already goes through every point, because each new term is 0 at all the points before it.</li>
+      <li><b>Expand.</b> Multiply the brackets out one at a time and collect the powers of <i>x</i>. The numbers in front of each power are the unknowns you see above.</li>
+    </ol>
+    <p class="wk-say">The check below puts every x back in to prove the polynomial hits every y.</p></div>`;
 }
 
 /* Newton's divided differences. It finds the same polynomial as the matrix
@@ -1023,6 +1185,7 @@ async function solve() {
   /* ----- solve ----- */
   let coefs;
   let stepsHTML;
+  let walkHTML = ""; /* the plain-language walkthrough inside the Solution card */
   const startMatrix = () => powerRows.map((r, i) => r.concat([pts[i].y]));
 
   if (fitting || n <= FULL_STEPS_MAX) {
@@ -1057,6 +1220,7 @@ async function solve() {
       return false;
     }
     coefs = work.map((r) => r[k]);
+    walkHTML = walkthroughHTML({ fitting, n, k, matrix, steps: result.steps, coefs });
 
     const total = result.steps.length;
     const item = (s, i, cls) => {
@@ -1090,6 +1254,7 @@ async function solve() {
   } else {
     /* lots of points: Newton's method, no row operations to show */
     coefs = await newtonCoefs(pts, progress);
+    walkHTML = walkthroughNewtonHTML(n);
     stepsHTML = `
       <p class="note">With ${n} points there would be about ${(n * n).toLocaleString("en-US")} row operations, too many to read one by one.
         So for big sets the solver uses Newton's divided differences instead. It still works with exact fractions and
@@ -1134,6 +1299,7 @@ async function solve() {
     }).join("") + `</div>`;
 
   document.getElementById("answer-poly").innerHTML = polynomialHTML(coefs);
+  document.getElementById("walkthrough").innerHTML = walkHTML;
 
 
   /* ----- check ----- */
