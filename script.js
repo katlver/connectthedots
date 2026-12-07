@@ -1,2006 +1,2878 @@
-/* Connect the Dots
-   Graph paper, blue-black ink, and the same pen colors used for each
-   equation in the notes.
+/* Connect the Dots – Polynomial Curve Fitting
+   Works like the notes: P(x) = ax^3 + bx^2 + cx + d,
+   plug in every point, get one equation per point, then solve.
 
-   Layout rules (so everything lines up):
-   - one column, one left edge: header, sheets and footer share it
-   - one border width, one corner radius, one spacing scale
-   - every control is at least 44px tall (touch friendly)
+   All the math is done with exact fractions (BigInt), so answers
+   like 1/3 stay exact instead of turning into 0.333333.
 
-   Motion rules:
-   - things "get written": underlines draw, boxes get highlighted, curves are drawn
-   - controls feel like paper stickers: they lift on hover and press flat on click
-   - everything switches off for people who prefer reduced motion
+   Sections:
+    1. Exact fractions         11. Predictions
+    2. Data sets               12. Page options and step bar
+    3. Motion helpers          13. Canvas helpers
+    4. Custom dropdown         14. Lesson 1: dot playground
+    5. Input table             15. Lesson 2: guessing and knobs
+    6. Writing the math        16. Lesson 3: equation stepper
+    7. Solving                 17. Lesson 4: matrix form
+    8. Solve button            18. Lesson 5 and solver shortcuts
+    9. Graph                   19. History
+   10. Little effects          20. Start
+
+   Big sets of points (there is no limit):
+    - Up to 30 points the solver shows every row operation.
+    - Past 30 points there would be hundreds of matrices to read, so it
+      solves with Newton's divided differences instead (still exact
+      fractions) and says so on the page. Same polynomial, much faster.
+    - The results box gets wider and the graph taller as the points grow.
+    - Very big sets are solved in small slices, so the page never freezes.
 */
 
-:root {
-  --paper: #f7f9fb;
-  --grid: #dfe7ee;
-  --sheet: #ffffff;
-  --ink: #1d2740;
-  --muted: #5d6a82;
-  --line: #c9d3de;
-  --accent: #2f6fdb;
-  --good: #2e9e55;
-  --bad: #d63a4a;
-  --marker: #ffe27a;
-
-  --pen-0: #e0a800;
-  --pen-1: #2f80d0;
-  --pen-2: #2e9e55;
-  --pen-3: #d63a4a;
-  --pen-4: #8a5cc2;
-  --pen-5: #e07a1f;
-  --pen-6: #1a9a9a;
-  --pen-7: #c2518f;
-
-  --hand: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
-  --body: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --math: "Cambria Math", "STIX Two Math", Georgia, serif;
-
-  --s1: 0.375rem;
-  --s2: 0.75rem;
-  --s3: 1.25rem;
-  --s4: 2rem;
-
-  --bw: 1.5px;
-  --r: 4px;
-  --control: 2.75rem; /* 44px */
-  --side: clamp(0.875rem, 4vw, 1.25rem);
-  --wrap: 48rem;
-
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-*,
-*::before,
-*::after { box-sizing: border-box; }
-
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
-
-/* page background = graph paper made with CSS lines (no image) */
-body {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--body);
-  font-size: 1.0625rem;
-  line-height: 1.5;
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 28px 28px;
-  overflow-x: hidden;
-}
-
-.top,
-main,
-footer {
-  width: 100%;
-  max-width: var(--wrap);
-  margin-inline: auto;
-  padding-inline:
-    calc(var(--side) + env(safe-area-inset-left, 0px))
-    calc(var(--side) + env(safe-area-inset-right, 0px));
-}
+"use strict";
 
 /* ============================================================
-   Keyframes
+   1. Exact fractions
    ============================================================ */
 
-/* ANIMATION rise: things slide up and fade in */
-@keyframes rise {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes rise-sm {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: none; }
-}
-/* ANIMATION leave: a row shrinks away when deleted */
-@keyframes leave {
-  to { opacity: 0; transform: translateX(-16px) scale(0.96); }
-}
-@keyframes pop {
-  0%   { opacity: 0; transform: scale(0.4); }
-  65%  { opacity: 1; transform: scale(1.12); }
-  100% { opacity: 1; transform: scale(1); }
-}
-/* ANIMATION drop: title letters fall in */
-@keyframes drop {
-  0%   { opacity: 0; transform: translateY(-0.7em) rotate(-8deg); }
-  55%  { opacity: 1; transform: translateY(0.07em) rotate(2deg); }
-  100% { opacity: 1; transform: none; }
-}
-@keyframes draw {
-  to { stroke-dashoffset: 0; }
-}
-/* ANIMATION grow: things pop in */
-@keyframes grow {
-  from { transform: scaleX(0); }
-  to   { transform: scaleX(1); }
-}
-@keyframes swipe {
-  from { background-size: 0% 100%; }
-  to   { background-size: 100% 100%; }
-}
-/* ANIMATION underline: a line gets drawn */
-@keyframes underline {
-  from { background-size: 0% 3px; }
-  to   { background-size: 100% 3px; }
-}
-@keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-6px); }
-  40% { transform: translateX(5px); }
-  60% { transform: translateX(-4px); }
-  80% { transform: translateX(3px); }
-}
-/* ANIMATION flash: yellow flash for changed cells */
-@keyframes flash {
-  from { background-color: #ffd95a; }
-  to   { background-color: transparent; }
-}
-@keyframes unfold {
-  from { opacity: 0; transform: scaleY(0.6) translateY(-6px); }
-  to   { opacity: 1; transform: none; }
-}
-/* ANIMATION write: the sketch in the header draws itself */
-@keyframes write {
-  0%, 100% { transform: translate(0, 0) rotate(0); }
-  25% { transform: translate(2px, -1px) rotate(10deg); }
-  75% { transform: translate(-2px, 1px) rotate(-8deg); }
-}
-@keyframes ripple {
-  from { transform: scale(0); opacity: 0.28; }
-  to   { transform: scale(1); opacity: 0; }
-}
-/* ANIMATION flip */
-@keyframes flip {
-  from { opacity: 0; transform: translateY(0.6em); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes burst {
-  0%   { opacity: 1; transform: translate(0, 0) scale(1); }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.2); }
-}
-/* ANIMATION bob: little up and down */
-@keyframes bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
+// greatest common divisor, used to shrink fractions (6/8 -> 3/4)
+function gcd(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b) [a, b] = [b, a % b];
+  return a;
 }
 
-/* ============================================================
-   Header
-   ============================================================ */
-
-.top {
-  display: grid;
-  gap: var(--s3);
-  align-items: center;
-  padding-top: clamp(2rem, 8vw, 3.5rem);
-  padding-bottom: var(--s3);
-}
-
-/* TITLE: Connect the Dots */
-.top h1 {
-  margin: 0;
-  font-family: var(--hand);
-  font-size: clamp(3.2rem, 14vw, 5.6rem);
-  font-weight: 700;
-  line-height: 0.95;
-}
-
-/* the script splits the title into words and letters */
-.top h1 .word { display: inline-block; white-space: nowrap; margin-right: 0.22em; }
-.top h1 .ch {
-  display: inline-block;
-  opacity: 0;
-  animation: drop 0.7s var(--spring) calc(var(--i) * 45ms + 100ms) forwards;
-  transition: transform 0.25s var(--spring), color 0.2s;
-}
-@media (hover: hover) {
-  .top h1 .ch:hover {
-    color: var(--c, var(--accent));
-    transform: translateY(-0.1em) rotate(-5deg) scale(1.08);
+// my own fraction class. BigInt so the numbers never get rounded
+// (that's why 1/40 stays 1/40 and not 0.025000001)
+class Frac {
+  constructor(n, d = 1n) {
+    if (d < 0n) { n = -n; d = -d; }
+    const g = gcd(n, d) || 1n;
+    this.n = n / g;
+    this.d = d / g;
+  }
+  add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+  sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
+  mul(o) { return new Frac(this.n * o.n, this.d * o.d); }
+  div(o) { return new Frac(this.n * o.d, this.d * o.n); }
+  pow(k) {
+    let r = new Frac(1n);
+    for (let i = 0; i < k; i++) r = r.mul(this);
+    return r;
+  }
+  isZero() { return this.n === 0n; }
+  isInt() { return this.d === 1n; }
+  isNeg() { return this.n < 0n; }
+  eq(o) { return this.n === o.n && this.d === o.d; }
+  abs() { return this.n < 0n ? new Frac(-this.n, this.d) : this; }
+  /* shrink both parts first, so a huge fraction doesn't become NaN */
+  toNumber() {
+    let n = this.n, d = this.d;
+    const bits = Math.max(n.toString(16).length, d.toString(16).length) * 4;
+    if (bits > 1000) {
+      const cut = BigInt(bits - 1000);
+      n >>= cut;
+      d >>= cut;
+      if (d === 0n) return n < 0n ? -Infinity : Infinity;
+    }
+    return Number(n) / Number(d);
   }
 }
 
-.subtitle {
-  position: relative;
-  display: inline-block;
-  margin: var(--s1) 0 var(--s2);
-  font-family: var(--hand);
-  font-size: clamp(1.4rem, 5vw, 1.8rem);
-  line-height: 1.1;
-  color: var(--accent);
-  animation: rise-sm 0.6s var(--ease) 0.7s both;
-}
-/* subtitle: Polynomial Curve Fitting */
-.subtitle::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: -4px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--marker);
-  transform-origin: left;
-  animation: grow 0.7s var(--ease) 1.1s both;
-}
+/* "3", "-2.5", ".5", "7/4"  ->  Frac  (or null if it isn't a number) */
+// turns what the user typed into a Frac. accepts 3, -2.5, .5 and 3/4
+// returns null if it's not a number, so the caller can show an error
+function parseNumber(text) {
+  const s = String(text).trim().replace(/\u2212/g, "-");
+  if (!s) return null;
 
-.lede {
-  margin: 0;
-  max-width: 56ch;
-  color: var(--muted);
-  animation: rise-sm 0.6s var(--ease) 0.9s both;
-}
-
-/* hero sketch */
-/* little sketch in the header corner */
-.hero-art {
-  width: min(100%, 15rem);
-  height: auto;
-  overflow: visible;
-}
-.hero-art path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-.hero-art .axis {
-  stroke: var(--ink);
-  stroke-width: 1.6;
-  animation: draw 0.8s var(--ease) 0.3s forwards;
-}
-.hero-art .curve {
-  stroke: var(--accent);
-  stroke-width: 3.5;
-  animation: draw 2.2s cubic-bezier(0.6, 0.05, 0.3, 1) 0.8s forwards;
-}
-.hero-art .dot {
-  stroke: #fff;
-  stroke-width: 2.5;
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: pop 0.55s var(--spring) forwards, bob 3.2s ease-in-out 3.4s infinite;
-}
-.hero-art .d0 { fill: var(--pen-0); animation-delay: 0.7s, 3.4s; }
-.hero-art .d1 { fill: var(--pen-1); animation-delay: 1.4s, 3.8s; }
-.hero-art .d2 { fill: var(--pen-2); animation-delay: 2.1s, 4.2s; }
-.hero-art .d3 { fill: var(--pen-3); animation-delay: 2.8s, 4.6s; }
-
-@media (min-width: 40rem) {
-  .top { grid-template-columns: 1fr auto; gap: var(--s4); }
-  .hero-art { width: 13rem; }
-}
-
-/* ============================================================
-   Sheets
-   ============================================================ */
-
-main { padding-bottom: var(--s3); }
-
-/* SHEET: the white paper boxes (input, history, results) */
-.sheet {
-  position: relative;
-  min-width: 0;
-  margin-bottom: var(--s3);
-  padding: clamp(1rem, 4vw, 1.5rem);
-  background: var(--sheet);
-  border: var(--bw) solid var(--ink);
-  border-radius: var(--r);
-  box-shadow: 4px 4px 0 var(--line);
-}
-#input-section { z-index: 5; } /* so the dropdown stays above the sheets below */
-.sheet > :last-child { margin-bottom: 0; }
-
-/* reveal on scroll: the script adds .in when the element is seen */
-.reveal { opacity: 0; }
-.reveal.in { animation: rise 0.6s var(--ease) calc(var(--i, 0) * 80ms) both; }
-
-.sheet .sheet-title {
-  position: relative;
-  display: inline-block;
-  margin: 0 0 var(--s2);
-  font-family: var(--hand);
-  font-size: clamp(1.7rem, 6vw, 2.1rem);
-  font-weight: 700;
-  line-height: 1.1;
-}
-.sheet .sheet-title::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: -2px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--u, var(--pen-0));
-  transform: scaleX(0);
-  transform-origin: left;
-}
-.sheet.in .sheet-title::after { animation: grow 0.6s var(--ease) 0.35s forwards; }
-
-#output .sheet:nth-child(2) { --u: var(--pen-1); }
-#output .sheet:nth-child(3) { --u: var(--pen-3); }
-#output .sheet:nth-child(4) { --u: var(--pen-4); }
-#output .sheet:nth-child(5) { --u: var(--pen-2); }
-#output .sheet:nth-child(6) { --u: var(--pen-6); }
-#output .sheet:nth-child(7) { --u: var(--pen-5); }
-#input-section { --u: var(--pen-0); }
-
-.sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  margin-bottom: var(--s2);
-}
-.sheet-head .sheet-title { margin: 0; }
-
-/* small gray helper text */
-.note {
-  margin: 0 0 var(--s2);
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-
-/* ============================================================
-   Controls: inputs
-   ============================================================ */
-
-input[type="text"],
-.dd-btn,
-.btn,
-.remove {
-  min-height: var(--control);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  font: inherit;
-  touch-action: manipulation;
-}
-
-/* INPUT BOXES for x and y */
-input[type="text"] {
-  width: 100%;
-  min-width: 0;
-  padding: 0 var(--s2);
-  color: var(--ink);
-  background: #fff;
-  transition: border-color 0.15s, box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
-}
-input[type="text"]:hover { border-color: var(--muted); }
-input[type="text"]:focus {
-  outline: none;
-  border-color: var(--ink);
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  transform: translate(-1px, -1px);
-}
-
-.btn:focus-visible,
-.remove:focus-visible,
-.dd-btn:focus-visible,
-summary:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  outline-offset: 2px;
-}
-
-/* ============================================================
-   Controls: dropdown
-   ============================================================ */
-
-.data-pick {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--s2);
-  margin-bottom: var(--s1);
-}
-.dd-title { font-weight: 600; }
-
-.dropdown { position: relative; min-width: 0; }
-
-/* DROPDOWN button (the custom one) */
-.dd-btn {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  padding: 0 var(--s2);
-  text-align: left;
-  color: var(--ink);
-  background: #fff;
-  border-color: var(--ink);
-  box-shadow: 3px 3px 0 var(--line);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
-}
-.dd-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
-.dropdown.open .dd-btn { box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 45%, transparent); }
-
-.dd-current {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 600;
-}
-.dd-current.flip { animation: flip 0.3s var(--ease); }
-
-.dd-caret {
-  flex: none;
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-top: -0.2rem;
-  border-right: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-  transform: rotate(45deg);
-  transition: transform 0.25s var(--spring), margin 0.25s var(--spring);
-}
-.dropdown.open .dd-caret { transform: rotate(225deg); margin-top: 0.2rem; }
-
-.dd-list {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 8px);
-  left: 0; right: 0;
-  margin: 0;
-  padding: var(--s1);
-  list-style: none;
-  background: #fff;
-  border: var(--bw) solid var(--ink);
-  border-radius: var(--r);
-  box-shadow: 4px 4px 0 var(--line);
-  transform-origin: top center;
-  animation: unfold 0.22s var(--ease);
-}
-.dd-list[hidden] { display: none; }
-
-/* DROPDOWN items in the list */
-.dd-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  min-height: var(--control);
-  padding: 0 var(--s2);
-  border-radius: 3px;
-  cursor: pointer;
-  background: linear-gradient(var(--marker), var(--marker)) no-repeat left / 0% 100%;
-  transition: background-size 0.3s var(--ease);
-  animation: rise-sm 0.28s var(--ease) calc(var(--i) * 40ms) both;
-}
-.dd-item.active { background-size: 100% 100%; }
-.dd-item[aria-selected="true"] { font-weight: 600; }
-
-.dd-tick {
-  color: var(--good);
-  font-weight: 700;
-  transform: scale(0);
-}
-.dd-item[aria-selected="true"] .dd-tick { animation: pop 0.4s var(--spring) 0.15s forwards; }
-
-/* ============================================================
-   Points table
-   ============================================================ */
-
-/* POINTS TABLE where you type x and y */
-.points {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0 var(--s1);
-  margin: 0 0 var(--s2);
-}
-
-.points th {
-  padding: 0 0 0 2px;
-  text-align: left;
-  font-family: var(--math);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.1rem;
-  color: var(--muted);
-}
-.points th:first-child,
-.points td.idx { width: 2.75rem; }
-.points th:last-child,
-.points td.del { width: calc(var(--control) + var(--s1)); }
-
-.points td { padding: 0; vertical-align: middle; }
-.points td + td { padding-left: var(--s1); }
-
-.points td.idx {
-  font-family: var(--math);
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-
-.points input { font-family: var(--math); font-size: 1.05rem; }
-.points input.bad {
-  border-color: var(--bad);
-  background: #fff6f6;
-  animation: shake 0.4s;
-}
-
-.points tr.enter td { animation: rise-sm 0.4s var(--ease) calc(var(--i, 0) * 70ms) both; }
-.points tr.leaving td { animation: leave 0.22s ease-in both; }
-
-/* the x button that removes a row */
-.remove {
-  width: var(--control);
-  padding: 0;
-  background: #fff;
-  color: var(--muted);
-  font-size: 1.4rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform 0.3s var(--spring), color 0.15s, border-color 0.15s, background 0.15s;
-}
-@media (hover: hover) {
-  .remove:hover {
-    color: #fff;
-    background: var(--bad);
-    border-color: var(--bad);
-    transform: rotate(90deg);
+  let m = s.match(/^([+-]?\d+)\s*\/\s*(\d+)$/);
+  if (m) {
+    if (BigInt(m[2]) === 0n) return null;
+    return new Frac(BigInt(m[1]), BigInt(m[2]));
   }
-}
-.remove:active { transform: scale(0.88); }
 
-/* ============================================================
-   Controls: sticker buttons
-   ============================================================ */
-
-/* row of buttons (add point, clear, solve) */
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s2);
+  m = s.match(/^([+-]?)(\d+)?(?:\.(\d+))?$/);
+  if (!m || (!m[2] && !m[3])) return null;
+  const whole = m[2] || "0";
+  const decimals = m[3] || "";
+  let n = BigInt(whole + decimals);
+  if (m[1] === "-") n = -n;
+  return new Frac(n, 10n ** BigInt(decimals.length));
 }
 
-.btn {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s1);
-  padding: 0 var(--s3);
-  font-weight: 600;
-  color: var(--ink);
-  background: #fff;
-  border-color: var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-  cursor: pointer;
-  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), background 0.25s, color 0.25s;
+/* ---------- number -> text ---------- */
+
+// cuts the useless zeros off the end (2.5000 -> 2.5)
+function trimZeros(str) {
+  /* only the number part is trimmed. An exponent like e-10 keeps its zero. */
+  const [mantissa, exponent] = str.split("e");
+  const clean = mantissa.includes(".") ? mantissa.replace(/0+$/, "").replace(/\.$/, "") : mantissa;
+  return exponent === undefined ? clean : clean + "e" + exponent;
 }
 
-/* highlighter that swipes across on hover */
-/* STICKER BUTTONS. lift on hover, press flat on click */
-.btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--marker);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.35s var(--ease);
+/* decimal text, 4 decimals (or 4 significant digits for tiny numbers) */
+// fraction -> decimal text, 4 decimals
+function decimal(f) {
+  if (f.isInt()) return f.n.toString();
+  const v = f.toNumber();
+  /* 1e15 and up are shown like 9.514e+28, below 1 like 0.0001234 */
+  const text = Math.abs(v) >= 1e15 ? v.toPrecision(4) : Math.abs(v) >= 1 ? v.toFixed(4) : v.toPrecision(4);
+  return trimZeros(text);
 }
 
-@media (hover: hover) {
-  .btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 var(--ink);
-  }
-  .btn:hover::before { transform: scaleX(1); }
-}
-.btn:active {
-  transform: translate(3px, 3px);
-  box-shadow: 0 0 0 var(--ink);
+// real minus sign so negatives look nicer than the hyphen
+const MINUS = "\u2212";
+const fixMinus = (s) => s.replace(/-/g, MINUS);
+
+/* what we show in tables: integers exactly, others as decimals */
+// what the tables show
+function show(f) {
+  return fixMinus(decimal(f));
 }
 
-.btn .plus,
-.btn .spin {
-  display: inline-block;
-  font-size: 1.25rem;
-  line-height: 1;
-  transition: transform 0.4s var(--spring);
-}
-@media (hover: hover) {
-  .btn:hover .plus { transform: rotate(180deg) scale(1.15); }
-  .btn:hover .spin { transform: rotate(360deg); }
-}
-
-.btn.small { min-height: 2.25rem; padding: 0 var(--s2); box-shadow: 2px 2px 0 var(--ink); }
-
-/* the main button */
-.btn.solid {
-  grid-column: 1 / -1;
-  color: #fff;
-  background: var(--ink);
-  box-shadow: 3px 3px 0 var(--accent);
-}
-.btn.solid::before { background: var(--accent); }
-@media (hover: hover) {
-  .btn.solid:hover { box-shadow: 4px 4px 0 var(--accent); }
-  .btn.solid:hover .pencil { animation: write 0.7s ease-in-out infinite; }
-}
-.btn.solid:active { box-shadow: 0 0 0 var(--accent); }
-.btn.solid .lbl { display: inline-block; }
-
-.btn.solid.done { background: var(--good); box-shadow: 3px 3px 0 var(--ink); }
-.btn.solid.done::before { transform: scaleX(0); }
-.btn.solid.done .lbl { animation: pop 0.45s var(--spring); }
-.btn.solid.done .pencil { display: none; }
-
-/* click ripple (added by the script) */
-.ripple {
-  position: absolute;
-  z-index: 0;
-  border-radius: 50%;
-  background: currentColor;
-  pointer-events: none;
-  animation: ripple 0.6s ease-out forwards;
-}
-
-/* error message (shakes) */
-.error {
-  min-height: 1.5em;
-  margin: var(--s2) 0 0;
-  color: var(--bad);
-  font-weight: 600;
-}
-.error:empty { min-height: 0; margin: 0; }
-.error.shake { animation: shake 0.4s; }
-
-/* ============================================================
-   Math
-   ============================================================ */
-
-.math {
-  margin: var(--s1) 0;
-  font-family: var(--math);
-  font-size: 1.15rem;
-  overflow-wrap: anywhere;
-}
-.math.big { font-size: clamp(1.15rem, 4.6vw, 1.5rem); line-height: 1.6; }
-
-.math i, .eq-line i, .eq-box i, .value i { font-style: italic; }
-sup { font-size: 0.7em; line-height: 0; }
-
-/* every term stays whole, lines only break between terms */
-.t { white-space: nowrap; }
-
-.eq-block { margin: 0 0 var(--s3); }
-.eq-block:last-child { margin-bottom: 0; }
-
-/* EQUATION line. wraps on phones so no sideways scroll */
-.eq-line {
-  margin: 0 0 var(--s1);
-  font-family: var(--math);
-  font-size: clamp(1rem, 4vw, 1.15rem);
-  line-height: 1.7;
-}
-
-.eq-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
-/* the boxed equation with the colored pen border */
-.eq-box {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0.25rem var(--s2);
-  border: 2px solid var(--pen);
-  border-radius: 2px;
-  background: linear-gradient(
-      color-mix(in srgb, var(--pen) 12%, #fff),
-      color-mix(in srgb, var(--pen) 12%, #fff)
-    ) no-repeat left / 100% 100%;
-  font-family: var(--math);
-  font-size: clamp(1.05rem, 4.2vw, 1.2rem);
-  line-height: 1.5;
-}
-.eq-block.in .eq-box { animation: swipe 0.8s var(--ease) 0.3s backwards; }
-
-.eq-num {
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  display: grid;
-  place-items: center;
-  border: var(--bw) solid var(--ink);
-  border-radius: 50%;
-  font-family: var(--hand);
-  font-size: 1.25rem;
-  line-height: 1;
-}
-.eq-block.in .eq-num { animation: pop 0.5s var(--spring) 0.8s backwards; }
-
-.ink-0 { --pen: var(--pen-0); }
-.ink-1 { --pen: var(--pen-1); }
-.ink-2 { --pen: var(--pen-2); }
-.ink-3 { --pen: var(--pen-3); }
-.ink-4 { --pen: var(--pen-4); }
-.ink-5 { --pen: var(--pen-5); }
-.ink-6 { --pen: var(--pen-6); }
-.ink-7 { --pen: var(--pen-7); }
-
-/* the point inside P(x) gets underlined in its pen color */
-/* the underline under the point, same pen color as the box */
-.eq-line .pt {
-  background: linear-gradient(var(--pen), var(--pen)) no-repeat left bottom / 100% 3px;
-}
-.eq-block.in .pt { animation: underline 0.5s var(--ease) 0.2s backwards; }
-
-/* ============================================================
-   Elimination steps
-   ============================================================ */
-
-.step { margin: 0 0 var(--s3); }
-.step-title { margin: 0 0 var(--s1); font-family: var(--math); }
-
-details {
-  margin: 0 0 var(--s3);
-  padding: var(--s2) 0 0;
-  border-top: 1px solid var(--line);
-}
-/* folded boxes (row operations) */
-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  min-height: var(--control);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-summary::-webkit-details-marker { display: none; }
-summary::before {
-  content: "\25B8";
-  display: inline-block;
-  transition: transform 0.25s var(--spring);
-}
-details[open] > summary::before { transform: rotate(90deg); }
-details[open] > summary { margin-bottom: var(--s2); }
-details > .step:last-child { margin-bottom: 0; }
-
-/* MATRIX box. scrolls inside itself if it's too wide */
-.matrix-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-table.matrix {
-  border-collapse: collapse;
-  border-left: 2px solid var(--ink);
-  border-right: 2px solid var(--ink);
-  font-family: var(--math);
-  font-size: clamp(0.9rem, 3.6vw, 1.05rem);
-}
-.matrix th {
-  padding: 2px var(--s2);
-  text-align: right;
-  font-weight: 400;
-  font-style: italic;
-  color: var(--muted);
-}
-.matrix td {
-  padding: 3px var(--s2);
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.matrix .rhs { border-left: var(--bw) dashed var(--muted); }
-.matrix tr.hl td { background: #fff7d6; }
-
-/* cells that just changed flash once */
-.step.in td.chg { animation: flash 1.8s ease-out 0.4s backwards; }
-
-/* ============================================================
-   Answer
-   ============================================================ */
-
-/* SOLUTION card (a, b, c, d) */
-.answer {
-  border-color: var(--good);
-  box-shadow: 4px 4px 0 #bfe3cb;
-}
-
-.values {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
-  gap: var(--s1);
-  margin: 0 0 var(--s2);
-}
-/* each answer value */
-.value {
-  padding: 0.25rem var(--s2);
-  border: 2px solid var(--good);
-  border-radius: 2px;
-  background: #f1faf4;
-  font-family: var(--math);
-  font-size: 1.2rem;
-  overflow-wrap: anywhere;
-  opacity: 0;
-}
-.answer.in .value { animation: pop 0.55s var(--spring) calc(0.2s + var(--i) * 0.09s) forwards; }
-.value small {
-  display: block;
-  font-family: var(--body);
-  font-size: 0.8rem;
-  line-height: 1.3;
-  color: var(--muted);
-}
-.value .num { font-variant-numeric: tabular-nums; }
-
-.answer .math.big { opacity: 0; }
-.answer.in .math.big { animation: rise-sm 0.6s var(--ease) 0.7s forwards; }
-
-.check { margin-top: var(--s2); font-size: 0.95rem; }
-/* the check list (put x back in) */
-.check ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
-  gap: 2px var(--s3);
-  margin: var(--s1) 0 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--math);
-}
-.check li { opacity: 0; }
-.answer.in .check li { animation: rise-sm 0.4s var(--ease) calc(0.9s + var(--i) * 0.08s) forwards; }
-.check .ok,
-.check .no { display: inline-block; margin-right: var(--s1); font-weight: 700; }
-.check .ok { color: var(--good); }
-.check .no { color: var(--bad); }
-.answer.in .check .ok { animation: pop 0.45s var(--spring) calc(1s + var(--i) * 0.08s) backwards; }
-
-/* little dots that fly out when the answer shows up */
-.burst {
-  position: absolute;
-  top: 2.2rem;
-  left: 4.5rem;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-  z-index: 3;
-}
-/* colored dots that fly out of the Solution heading */
-.burst span {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  margin: -4.5px 0 0 -4.5px;
-  border-radius: 50%;
-  background: var(--c);
-  animation: burst 0.9s var(--ease) forwards;
+// shows the exact fraction, like 1/40
+function fraction(f) {
+  return f.isInt() ? f.n.toString() : `${f.n}/${f.d}`;
 }
 
 /* ============================================================
-   Graph
+   2. Data sets
    ============================================================ */
 
-canvas {
-  display: block;
-  width: 100%;
-  height: 22rem;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: #fff;
+// built-in data sets for the dropdown (notes example, CO2, census, COVID).
+// to add another one just copy a block here
+const DATASETS = {
+  notes: {
+    label: "Lesson example",
+    note: "The four points from class: (-1, 0), (0, 2), (4, 1), (2, 3).",
+    points: [[-1, 0], [0, 2], [4, 1], [2, 3]],
+  },
+  covid: {
+    label: "Lesson challenge: COVID-19 cases",
+    note: "Confirmed COVID-19 cases in the Philippines (DOH). x = 1 for March 31, 2 for April 15, 3 for April 30, 4 for May 15, 5 for May 31. Predict June 15 (x = 6) and June 30 (x = 7).",
+    points: [[1, 2084], [2, 5453], [3, 8488], [4, 12091], [5, 18086]],
+    labels: ["Mar 31", "Apr 15", "Apr 30", "May 15", "May 31"],
+    predict: [
+      { label: "June 15", x: 6 },
+      { label: "June 30", x: 7 },
+    ],
+  },
+  co2: {
+    label: "Real data: CO\u2082 in the air",
+    note: "Yearly average CO\u2082 at Mauna Loa (ppm, rounded). x = years since 1960.",
+    points: [[0, 316.9], [10, 325.7], [20, 338.8], [30, 354.4], [40, 369.7]],
+  },
+  ph: {
+    label: "Real data: Philippine population",
+    note: "Census counts in millions (rounded). x = years since 2000.",
+    points: [[0, 76.5], [10, 92.3], [15, 100.98], [20, 109.04]],
+  },
+  custom: {
+    label: "My own points",
+    note: "Type any points you like. You can use decimals or fractions like 3/4.",
+    points: [["", ""], ["", ""], ["", ""]],
+  },
+};
+
+/* ============================================================
+   3. Motion helpers
+   ============================================================ */
+
+// true if the user (or their phone) wants less motion
+let reduced = !!(
+  window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+);
+
+// easing curves for the animations
+const ease = {
+  out: (t) => 1 - Math.pow(1 - t, 3),
+  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  back: (t) => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  },
+};
+
+// pen colors, one per equation (yellow, blue, green, red, ...)
+const PENS = ["#e0a800", "#2f80d0", "#2e9e55", "#d63a4a", "#8a5cc2", "#e07a1f", "#1a9a9a", "#c2518f"];
+
+/* Elements with class "reveal" fade in when they scroll into view.
+   If they have data-fx, a special effect runs at that moment too
+   (numbers counting up, the graph drawing itself). */
+// which effect runs for which data-fx name in the html
+const fxHandlers = {
+  answer: (el) => { countUp(el); burst(el); },
+  graph: () => animateGraph(),
+};
+
+// watches the page while you scroll and plays the 'show up' animation
+const revealer = "IntersectionObserver" in window
+  ? new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          revealer.unobserve(el);
+          el.classList.add("in");
+          const fx = el.dataset.fx;
+          if (fx && fxHandlers[fx]) fxHandlers[fx](el);
+        });
+      },
+      { threshold: 0, rootMargin: "0px 0px -8% 0px" }
+    )
+  : null;
+
+// play the reveal animation on one element
+function reveal(root) {
+  const targets = root.matches(".reveal") ? [root] : [];
+  targets.push(...root.querySelectorAll(".reveal"));
+  targets.forEach((el) => {
+    el.classList.remove("in");
+    if (revealer) {
+      revealer.observe(el);
+    } else {
+      el.classList.add("in");
+      const fx = el.dataset.fx;
+      if (fx && fxHandlers[fx]) fxHandlers[fx](el);
+    }
+  });
 }
 
 /* ============================================================
-   Footer
+   4. Custom dropdown
    ============================================================ */
 
-/* FOOTER: Made by dawinan and dimaro */
-footer {
-  padding-top: var(--s2);
-  padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom, 0px));
-  text-align: center;
-  font-family: var(--hand);
-  font-size: 1.5rem;
-  color: var(--muted);
-}
-footer p { margin: 0; }
-footer strong { color: var(--ink); font-weight: 700; }
+// state of the custom dropdown (open or closed, which item is active)
+const dd = {
+  root: document.getElementById("dataset"),
+  keys: Object.keys(DATASETS),
+  key: "notes",
+  open: false,
+  active: 0,
+  btn: null,
+  list: null,
+  label: null,
+  items: [],
+};
 
-.credit {
-  display: inline-block;
-  padding: 0 0.2em;
-  background: linear-gradient(var(--marker), var(--marker)) no-repeat left bottom / 0% 45%;
-  transition: background-size 0.4s var(--ease), transform 0.3s var(--spring);
-}
-@media (hover: hover) {
-  .credit:hover { background-size: 100% 45%; transform: rotate(-3deg) scale(1.06); }
-}
+// builds the custom dropdown from DATASETS
+function buildDropdown() {
+  dd.root.innerHTML = `
+    <button type="button" class="dd-btn" role="combobox" aria-haspopup="listbox"
+            aria-expanded="false" aria-controls="dd-list"
+            aria-labelledby="dataset-label dd-current">
+      <span class="dd-current" id="dd-current"></span>
+      <span class="dd-caret" aria-hidden="true"></span>
+    </button>
+    <ul class="dd-list" id="dd-list" role="listbox" aria-labelledby="dataset-label" hidden></ul>`;
 
-/* ============================================================
-   Larger screens
-   ============================================================ */
+  dd.btn = dd.root.querySelector(".dd-btn");
+  dd.list = dd.root.querySelector(".dd-list");
+  dd.label = dd.root.querySelector(".dd-current");
 
-@media (min-width: 36rem) {
-  .actions { display: flex; flex-wrap: wrap; }
-  .actions .btn.solid { margin-left: auto; min-width: 10rem; }
-}
+  dd.items = dd.keys.map((key, i) => {
+    const li = document.createElement("li");
+    li.className = "dd-item";
+    li.id = `dd-opt-${key}`;
+    li.setAttribute("role", "option");
+    li.dataset.key = key;
+    li.style.setProperty("--i", i);
+    li.innerHTML = '<span class="dd-text"></span><span class="dd-tick" aria-hidden="true">\u2713</span>';
+    li.querySelector(".dd-text").textContent = DATASETS[key].label;
+    li.addEventListener("click", () => {
+      chooseDataset(key);
+      closeDropdown(true);
+    });
+    li.addEventListener("pointermove", () => setActive(i));
+    dd.list.appendChild(li);
+    return li;
+  });
 
-/* BIGGER SCREENS: wider layout, Solve button on the right */
-@media (min-width: 64rem) {
-  :root { --wrap: 54rem; }
-}
-
-/* ============================================================
-   Very small phones
-   ============================================================ */
-
-@media (max-width: 22rem) {
-  .points td.idx,
-  .points th:first-child { width: 2.25rem; }
-  .data-pick { grid-template-columns: 1fr; gap: var(--s1); }
-}
-
-/* ============================================================
-   Reduced motion: show everything, move nothing.
-   Works from the system setting or from the "Motion" switch on the page.
-   ============================================================ */
-
-html[data-motion="off"] *,
-html[data-motion="off"] *::before,
-/* MOTION OFF: turns every animation off */
-html[data-motion="off"] *::after {
-  animation-duration: 0.01ms !important;
-  animation-delay: 0s !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  transition-delay: 0s !important;
-  scroll-behavior: auto !important;
+  dd.btn.addEventListener("click", () => (dd.open ? closeDropdown(false) : openDropdown()));
+  dd.btn.addEventListener("keydown", onDropdownKey);
+  dd.btn.addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); });
+  document.addEventListener("pointerdown", (e) => {
+    if (dd.open && !dd.root.contains(e.target)) closeDropdown(false);
+  });
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion="on"]) *,
-  html:not([data-motion="on"]) *::before,
-  html:not([data-motion="on"]) *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
-    scroll-behavior: auto !important;
+// dropdown: open the list
+function openDropdown() {
+  dd.open = true;
+  dd.list.hidden = false;
+  dd.root.classList.add("open");
+  dd.btn.setAttribute("aria-expanded", "true");
+  setActive(dd.keys.indexOf(dd.key));
+}
+
+// dropdown: close the list (refocus = give the focus back to the button)
+function closeDropdown(refocus) {
+  if (!dd.open) return;
+  dd.open = false;
+  dd.list.hidden = true;
+  dd.root.classList.remove("open");
+  dd.btn.setAttribute("aria-expanded", "false");
+  dd.btn.removeAttribute("aria-activedescendant");
+  if (refocus) dd.btn.focus();
+}
+
+// dropdown: move the highlight to item i
+function setActive(i) {
+  dd.active = i;
+  dd.items.forEach((li, n) => li.classList.toggle("active", n === i));
+  dd.btn.setAttribute("aria-activedescendant", dd.items[i].id);
+}
+
+// dropdown keyboard: arrows, Enter, Escape, Home/End
+function onDropdownKey(e) {
+  const n = dd.keys.length;
+  switch (e.key) {
+    case "ArrowDown":
+      e.preventDefault();
+      if (!dd.open) openDropdown();
+      else setActive((dd.active + 1) % n);
+      break;
+    case "ArrowUp":
+      e.preventDefault();
+      if (!dd.open) openDropdown();
+      else setActive((dd.active - 1 + n) % n);
+      break;
+    case "Home":
+      if (dd.open) { e.preventDefault(); setActive(0); }
+      break;
+    case "End":
+      if (dd.open) { e.preventDefault(); setActive(n - 1); }
+      break;
+    case "Enter":
+    case " ":
+      e.preventDefault();
+      if (dd.open) {
+        chooseDataset(dd.keys[dd.active]);
+        closeDropdown(false);
+      } else {
+        openDropdown();
+      }
+      break;
+    case "Escape":
+      if (dd.open) { e.preventDefault(); closeDropdown(false); }
+      break;
+    case "Tab":
+      closeDropdown(false);
+      break;
   }
 }
 
-/* ============================================================
-   Print
-   ============================================================ */
+/* only changes what the dropdown shows */
+// dropdown: show the chosen name and the check mark
+function setDataset(key) {
+  dd.key = key;
+  dd.items.forEach((li) => li.setAttribute("aria-selected", String(li.dataset.key === key)));
+  dd.label.textContent = DATASETS[key].label;
+  dd.label.classList.remove("flip");
+  void dd.label.offsetWidth; /* restart the little roll-in animation */
+  dd.label.classList.add("flip");
+}
 
-/* PRINT: clean paper version */
-@media print {
-  body { background: #fff; }
-  .actions, .remove, .data-pick, #input-section, .hero-art, .btn, .steps-nav, .tools, .progress, .board { display: none; }
-  .reveal, .value, .check li, .answer .math.big, .top h1 .ch { opacity: 1 !important; animation: none !important; }
-  .sheet { box-shadow: none; break-inside: avoid; }
-  details > summary { display: none; }
+/* the user picked a data set: show it and load its points */
+// user picked a data set, so load it into the table
+function chooseDataset(key) {
+  setDataset(key);
+  loadDataset(key);
 }
 
 /* ============================================================
-   LESSON ADDITIONS
-   The lesson sits on "chalkboards" (like the slides in class),
-   the solver stays on graph paper.
+   5. Input table
    ============================================================ */
 
-:root {
-  --board: #1d2124;
-  --board-line: rgba(243, 239, 226, 0.28);
-  --chalk: #f3efe2;
-  --chalk-dim: rgba(243, 239, 226, 0.65);
-  --chalk-y: #ffd84d;
-}
-
-html { scroll-behavior: smooth; }
-html[data-size="1"] { font-size: 115%; }
-html[data-size="2"] { font-size: 130%; }
-
-[hidden] { display: none !important; }
-
-/* text only screen readers can see */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* ---------- skip link, progress bar ---------- */
-
-.skip {
-  position: absolute;
-  left: -999px;
-  top: var(--s2);
-  z-index: 100;
-  padding: var(--s1) var(--s3);
-  background: #fff;
-  border: var(--bw) solid var(--ink);
-  border-radius: var(--r);
-  font-weight: 600;
-}
-.skip:focus { left: var(--s2); }
-
-/* progress line at the very top */
-.progress {
-  position: fixed;
-  inset: 0 0 auto 0;
-  z-index: 60;
-  height: 4px;
-  pointer-events: none;
-}
-#progress-bar {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
-}
-
-/* ---------- display tools (text size, motion) ---------- */
-
-/* buttons for text size and motion */
-.tools {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--s1);
-}
-.tool {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  min-height: 2.5rem;
-  padding: 0 var(--s2);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ink);
-  background: #fff;
-  border: var(--bw) solid var(--ink);
-  border-radius: var(--r);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background 0.2s, color 0.2s, transform 0.15s var(--ease);
-}
-.tool:hover { background: #eef3f8; }
-.tool:active { transform: scale(0.96); }
-.tool[aria-pressed="true"] { background: var(--marker); }
-.tool .aa { font-family: var(--math); font-size: 1.05rem; }
-.tool:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
-
-.cta { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); animation: rise-sm 0.6s var(--ease) 1.1s both; }
-.cta .btn.solid { grid-column: auto; }
-
-/* ---------- sticky step bar ---------- */
-
-/* STEP BAR that stays at the top while you scroll */
-.steps-nav {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  margin-top: var(--s2);
-  background: color-mix(in srgb, var(--paper) 94%, transparent);
-  border-top: var(--bw) solid var(--line);
-  border-bottom: var(--bw) solid var(--line);
-  backdrop-filter: blur(6px);
-}
-.steps-nav ol {
-  display: flex;
-  gap: var(--s1);
-  max-width: var(--wrap);
-  margin: 0 auto;
-  padding: var(--s1) calc(var(--side) + env(safe-area-inset-right, 0px)) var(--s1) calc(var(--side) + env(safe-area-inset-left, 0px));
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.steps-nav ol::-webkit-scrollbar { display: none; }
-.steps-nav li { flex: none; }
-
-.steps-nav a {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: var(--control);
-  padding: 0 0.85rem 0 0.5rem;
-  color: var(--muted);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  border: var(--bw) solid transparent;
-  border-radius: 999px;
-  transition: color 0.2s, background 0.2s, border-color 0.2s;
-}
-.steps-nav a .n {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border: var(--bw) solid currentColor;
-  border-radius: 50%;
-  font-size: 0.85rem;
-  transition: background 0.25s, color 0.25s, transform 0.3s var(--spring);
-}
-.steps-nav a:hover { color: var(--ink); background: #eef3f8; }
-.steps-nav a.active { color: var(--ink); border-color: var(--ink); background: var(--marker); }
-.steps-nav a.active .n { background: var(--ink); border-color: var(--ink); color: #fff; transform: scale(1.12); }
-.steps-nav a:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
-
-section[id], .workshop { scroll-margin-top: 4.25rem; }
-
-/* ============================================================
-   Chalkboard sections
-   ============================================================ */
-
-@keyframes chalk {
-  from { clip-path: inset(0 100% 0 0); }
-  to   { clip-path: inset(0 0 0 0); }
-}
-@keyframes bump {
-  0%   { transform: scale(1.9); color: #fff; }
-  100% { transform: scale(1); }
-}
-@keyframes stamp {
-  from { opacity: 0; transform: scale(3) rotate(-25deg); }
-  to   { opacity: 1; transform: scale(1) rotate(-12deg); }
-}
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pen) 60%, transparent); }
-  50%      { box-shadow: 0 0 0 8px transparent; }
-}
-@keyframes glow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 216, 77, 0.5); }
-  50%      { box-shadow: 0 0 0 10px rgba(255, 216, 77, 0); }
-}
-
-.board {
-  position: relative;
-  min-width: 0;
-  margin-bottom: var(--s3);
-  padding: clamp(1rem, 4vw, 1.75rem);
-  color: var(--chalk);
-  background-color: var(--board);
-  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1.3px);
-  background-size: 6px 6px;
-  border: var(--bw) solid #0c0e10;
-  border-radius: var(--r);
-  box-shadow: 4px 4px 0 rgba(29, 39, 64, 0.2);
-}
-.board > :last-child { margin-bottom: 0; }
-
-/* CHALKBOARD titles (the chalk writing effect) */
-.board h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin: 0 0 var(--s2);
-  font-family: var(--hand);
-  font-size: clamp(1.8rem, 6.5vw, 2.5rem);
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--chalk-y);
-}
-.board h3.sub {
-  margin: var(--s4) 0 var(--s1);
-  font-family: var(--hand);
-  font-size: clamp(1.5rem, 5vw, 1.9rem);
-  line-height: 1.1;
-  color: var(--chalk-y);
-}
-
-/* step number badge */
-.badge {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  font-size: 1.5rem;
-  line-height: 1;
-}
-.board.in .badge { animation: pop 0.6s var(--spring) 0.1s backwards; }
-.chalk-title { display: inline-block; }
-.board.in .chalk-title { animation: chalk 0.9s ease-out 0.25s backwards; }
-
-.board .lead { margin: 0 0 var(--s2); font-size: 1.05rem; }
-.board .side { margin: 0 0 var(--s2); font-size: 0.95rem; color: var(--chalk-dim); }
-.board .tip {
-  margin: var(--s3) 0 var(--s2);
-  font-family: var(--hand);
-  font-size: 1.5rem;
-  line-height: 1.2;
-  color: var(--chalk-y);
-}
-.board .hint { margin: var(--s2) 0 0; font-size: 0.9rem; color: var(--chalk-dim); min-height: 1.4em; }
-
-.board b { color: #fff; }
-/* math text on the board */
-.m {
-  font-family: var(--math);
-  padding: 0 0.3em;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.09);
-}
-.m i, .board .math i { font-style: italic; }
-.m sub, .m sup { font-size: 0.75em; }
-
-/* buttons on the board are drawn in chalk */
-.board .btn {
-  color: var(--chalk);
-  background: transparent;
-  border-color: var(--chalk);
-  box-shadow: 3px 3px 0 rgba(243, 239, 226, 0.35);
-}
-.board .btn::before { background: var(--chalk-y); }
-@media (hover: hover) {
-  .board .btn:hover { color: #1d2124; box-shadow: 4px 4px 0 rgba(243, 239, 226, 0.45); }
-}
-.board .btn:active { box-shadow: 0 0 0 transparent; }
-.board .btn.go {
-  color: #1d2124;
-  background: var(--chalk-y);
-  border-color: var(--chalk-y);
-}
-.board .btn.go::before { background: #fff; }
-.board .btn:focus-visible { outline-color: rgba(255, 216, 77, 0.7); }
-
-.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
-.btn:disabled::before { display: none; }
-
-/* canvas pictures in the lessons */
-.board canvas {
-  height: 18rem;
-  background: transparent;
-  border-color: var(--board-line);
-  touch-action: none;
-}
-.board canvas:focus-visible { outline: 3px solid rgba(255, 216, 77, 0.7); outline-offset: 3px; }
-.plot { position: relative; }
-
-.board .math.big { color: var(--chalk); }
-.board .t { color: inherit; }
-
-/* ---------- 1. playground ---------- */
-
-.pg-info { margin: var(--s2) 0 var(--s3); }
-.pg-rule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.4rem;
-  margin: 0;
-  font-size: 1.25rem;
-}
-/* lesson 1: dot counter */
-.pg-n {
-  display: inline-block;
-  min-width: 1ch;
-  text-align: center;
-  font-family: var(--hand);
-  font-size: 2.6rem;
-  line-height: 1;
-  color: var(--chalk-y);
-}
-.pg-name { color: var(--chalk-dim); }
-.bump { animation: bump 0.5s var(--spring); }
-
-/* ---------- 2. guessing ---------- */
-
-.fails {
-  display: grid;
-  gap: var(--s2);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-}
-/* lesson 2: the wrong guess cards */
-.fail {
-  position: relative;
-  overflow: hidden;
-  padding: var(--s2) var(--s3) var(--s3);
-  border: var(--bw) dashed var(--board-line);
-  border-radius: var(--r);
-}
-.fail-title { margin: 0 0 var(--s2); padding-right: 3.5rem; }
-.fail-work { margin-top: var(--s2); animation: rise-sm 0.4s var(--ease); }
-.fail-work p { margin: 0 0 var(--s1); }
-.fail .work { display: block; padding: var(--s1) var(--s2); }
-.fail .stamp {
-  position: absolute;
-  right: 0.8rem;
-  top: 0.3rem;
-  font-family: var(--hand);
-  font-size: 4rem;
-  line-height: 1;
-  color: #ff6b6b;
-  opacity: 0;
-  pointer-events: none;
-}
-.fail.tested { animation: shake 0.4s; }
-.fail.tested .stamp { animation: stamp 0.5s var(--spring) forwards; }
-
-.fail-after { margin: var(--s3) 0 var(--s2); font-family: var(--hand); font-size: 1.5rem; color: var(--chalk-y); animation: rise-sm 0.4s var(--ease); }
-
-/* lesson 2: 'n points -> degree n-1' box */
-.rule-box {
-  display: grid;
-  gap: var(--s1);
-  margin: var(--s3) 0;
-  padding: var(--s2) var(--s3);
-  text-align: center;
-  font-family: var(--hand);
-  font-size: clamp(1.4rem, 5vw, 1.8rem);
-  line-height: 1.25;
-  color: var(--chalk-y);
-  border: 2px dashed var(--chalk-y);
-  border-radius: var(--r);
-}
-.rule-box.lit { animation: glow 1.6s ease-in-out 2; }
-.rule-box b { color: var(--chalk-y); }
-.rule-ex { font-family: var(--body); font-size: 1rem; color: var(--chalk); }
-
-.gs-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s3);
-  margin: var(--s2) 0 0;
-}
-.lights { display: flex; gap: 0.5rem; }
-/* lesson 2: light that turns on when the curve hits a dot */
-.light {
-  width: 1.2rem;
-  height: 1.2rem;
-  border: 2px solid var(--pen);
-  border-radius: 50%;
-  transition: background 0.25s, transform 0.3s var(--spring);
-}
-.light.on { background: var(--pen); transform: scale(1.3); }
-.gs-msg { flex: 1 1 14rem; margin: 0; font-weight: 600; }
-
-.knobs { margin: var(--s2) 0 var(--s3); }
-.knob {
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) 4.75rem;
-  align-items: center;
-  gap: var(--s2);
-}
-.knob label { font-family: var(--math); font-size: 1.5rem; text-align: center; color: var(--pen); }
-.knob output { font-family: var(--math); text-align: right; font-variant-numeric: tabular-nums; }
-
-/* lesson 2: the sliders (knobs) */
-input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: var(--control);
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(243, 239, 226, 0.4);
-}
-input[type="range"]::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(243, 239, 226, 0.4);
-}
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 1.7rem;
-  height: 1.7rem;
-  margin-top: calc((4px - 1.7rem) / 2);
-  border: 3px solid var(--board);
-  border-radius: 50%;
-  background: var(--pen);
-  box-shadow: 0 0 0 2px var(--pen);
-  transition: transform 0.2s var(--spring), box-shadow 0.2s;
-}
-input[type="range"]::-moz-range-thumb {
-  width: 1.7rem;
-  height: 1.7rem;
-  border: 3px solid var(--board);
-  border-radius: 50%;
-  background: var(--pen);
-  box-shadow: 0 0 0 2px var(--pen);
-}
-input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); }
-input[type="range"]:focus-visible { outline: none; }
-input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--pen), 0 0 0 6px rgba(255, 255, 255, 0.55); }
-input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--pen), 0 0 0 6px rgba(255, 255, 255, 0.55); }
-
-/* ---------- 3. equation stepper ---------- */
-
-.chips { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0; }
-.chip {
-  padding: 0.15rem 0.75rem;
-  font-family: var(--math);
-  border: 2px solid var(--pen);
-  border-radius: 999px;
-  opacity: 0.55;
-  transition: background 0.25s, color 0.25s, opacity 0.25s, transform 0.3s var(--spring);
-}
-.chip.done { opacity: 1; background: color-mix(in srgb, var(--pen) 28%, transparent); }
-/* lesson 3: the point chips (active one) */
-.chip.active {
-  opacity: 1;
-  color: #1d2124;
-  background: var(--pen);
-  transform: scale(1.08);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-.eq-stage { margin: var(--s2) 0; min-height: 3rem; }
-.board .eq-line { color: var(--chalk); }
-.board .eq-box { color: #1d2124; }
-.board .eq-num { color: var(--chalk); border-color: var(--chalk); }
-.eq-block.fresh { animation: rise 0.5s var(--ease) calc(var(--d, 0) * 120ms) both; }
-.eq-stage .eq-block:last-child { margin-bottom: var(--s2); }
-
-.say {
-  min-height: 3em;
-  margin: var(--s2) 0;
-  padding: var(--s1) var(--s2);
-  border-left: 4px solid var(--chalk-y);
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 0 var(--r) var(--r) 0;
-}
-.say.swap { animation: rise-sm 0.35s var(--ease); }
-
-/* ---------- 4. matrix form ---------- */
-
-/* lesson 4: matrix form */
-.mform {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2) var(--s2);
-  margin: var(--s3) 0 var(--s2);
-}
-.mf-col { display: grid; justify-items: center; gap: var(--s1); }
-.mf-cap { font-family: var(--hand); font-size: 1.5rem; color: var(--chalk-y); }
-.mf-op { font-family: var(--math); font-size: 1.8rem; color: var(--chalk-dim); }
-
-table.mf {
-  border-collapse: separate;
-  border-spacing: 0;
-  border-left: 2px solid var(--chalk);
-  border-right: 2px solid var(--chalk);
-  font-family: var(--math);
-  font-size: clamp(1rem, 4vw, 1.2rem);
-}
-/* lesson 4: matrix cells (they light up on hover) */
-.mf td {
-  padding: 0.4rem 0.8rem;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  transition: background 0.2s, opacity 0.2s;
-}
-.mf td:first-child { border-left: 4px solid var(--pen); }
-.mf tr { outline-offset: -2px; cursor: default; }
-.mf tr:focus-visible { outline: 3px solid rgba(255, 216, 77, 0.8); }
-.mf tr.hot td { background: color-mix(in srgb, var(--pen) 32%, transparent); }
-.mform.has-hot .mf tr:not(.hot) td { opacity: 0.35; }
-.board.in .mf tr { animation: rise-sm 0.45s var(--ease) calc(var(--r) * 90ms) backwards; }
-
-.mf-say { text-align: left; }
-
-details.aug { margin: var(--s2) 0 var(--s3); border-top-color: var(--board-line); }
-details.aug summary { color: var(--chalk); }
-.board table.matrix { border-color: var(--chalk); }
-.board .matrix th { color: var(--chalk-dim); }
-.board .matrix .rhs { border-left-color: var(--chalk-dim); }
-
-/* ---------- 5. COVID challenge ---------- */
-
-.cases-wrap { margin: 0 0 var(--s3); overflow-x: auto; }
-.cases {
-  width: 100%;
-  min-width: 26rem;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-  color: #111;
-  background: #fff;
-}
-/* lesson 5: COVID table */
-.cases caption {
-  padding: 0.5rem;
-  color: #fff;
-  background: #000;
-  font-weight: 600;
-  caption-side: top;
-}
-.cases th, .cases td { padding: 0.5rem 0.6rem; text-align: left; border: 1px solid #ddd; }
-.cases th { background: #f1f1f1; }
-
-.how {
-  display: grid;
-  gap: var(--s2);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  margin: 0 0 var(--s3);
-  padding: 0;
-  list-style: none;
-  counter-reset: how;
-}
-/* lesson 5: how-to steps */
-.how li {
-  position: relative;
-  padding: var(--s2) var(--s2) var(--s2) 3rem;
-  border: var(--bw) solid var(--board-line);
-  border-radius: var(--r);
-  counter-increment: how;
-}
-.how li::before {
-  content: counter(how);
-  position: absolute;
-  left: var(--s2);
-  top: var(--s2);
-  display: grid;
-  place-items: center;
-  width: 1.7rem;
-  height: 1.7rem;
-  font-family: var(--hand);
-  font-size: 1.3rem;
-  line-height: 1;
-  color: #1d2124;
-  background: var(--chalk-y);
-  border-radius: 50%;
-}
-.board.in .how li { animation: rise-sm 0.5s var(--ease) calc(var(--n, 0) * 120ms + 0.3s) backwards; }
-.how li:nth-child(2) { --n: 1; }
-.how li:nth-child(3) { --n: 2; }
-
-/* ---------- 6. solver intro ---------- */
-
-.workshop { margin-top: var(--s4); }
-.ws-head { margin-bottom: var(--s3); }
-/* solver heading */
-.ws-head h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  margin: 0 0 var(--s1);
-  font-family: var(--hand);
-  font-size: clamp(1.8rem, 6.5vw, 2.5rem);
-  line-height: 1.1;
-}
-.ws-head .badge { background: var(--ink); color: #fff; border-color: var(--ink); }
-.ws-head .lead { margin: 0; color: var(--muted); max-width: 56ch; }
-
-/* ---------- table with date labels (COVID) ---------- */
-
-.points.labeled th:first-child,
-.points.labeled td.idx { width: 4.5rem; }
-.points .lab { display: block; font-family: var(--body); font-size: 0.8rem; line-height: 1.1; }
-
-/* ---------- predict ---------- */
-
-.predict-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
-.predict-row label { font-family: var(--math); font-style: italic; font-size: 1.15rem; }
-.predict-row input { width: 9rem; font-family: var(--math); font-size: 1.05rem; }
-
-.predictions {
-  display: grid;
-  gap: var(--s1);
-  margin: var(--s2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.predictions:empty { display: none; }
-/* PREDICT box */
-.pred {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  padding: 0.3rem var(--s2);
-  background: #fff;
-  border: 2px solid var(--pen);
-  border-radius: 2px;
-  animation: pop 0.45s var(--spring) calc(var(--i) * 90ms) backwards;
-}
-.pred-tag {
-  flex: none;
-  padding: 0 0.7rem;
-  color: #fff;
-  background: var(--pen);
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-.pred-expr { flex: 1; min-width: 0; font-family: var(--math); font-size: 1.15rem; overflow-wrap: anywhere; }
-.pred-expr b { font-variant-numeric: tabular-nums; }
-/* the x you want to predict */
-.pred-x {
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  font-size: 1.3rem;
-  line-height: 1;
-  color: var(--muted);
-  background: #fff;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: transform 0.3s var(--spring), color 0.15s, border-color 0.15s;
-}
-.pred-x:hover { color: var(--bad); border-color: var(--bad); transform: rotate(90deg); }
-
-.warn {
-  margin: var(--s2) 0 0;
-  padding: var(--s2);
-  background: #fff6ea;
-  border-left: 4px solid var(--pen-5);
-  border-radius: 0 var(--r) var(--r) 0;
-  animation: rise-sm 0.4s var(--ease);
-}
-
-a.btn { text-decoration: none; }
-
-/* ============================================================
-   History
-   ============================================================ */
-
-#history-sheet { --u: var(--pen-4); }
-
-/* HISTORY panel (saved point sets) */
-.history {
-  display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.history:empty { display: none; }
-
-.hist {
-  display: grid;
-  gap: var(--s2);
-  padding: var(--s2);
-  background: #fff;
-  border: var(--bw) solid var(--line);
-  border-left: 6px solid var(--pen);
-  border-radius: var(--r);
-  animation: rise-sm 0.4s var(--ease) calc(var(--i) * 60ms) backwards;
-}
-.hist.fresh { animation: rise-sm 0.4s var(--ease) backwards, flash 1.6s ease-out 0.3s backwards; }
-.hist.leaving { animation: leave 0.22s ease-in both; }
-
-.hist-name { margin: 0; font-weight: 600; }
-.hist-n { margin-left: 0.4rem; font-size: 0.9rem; font-weight: 400; color: var(--muted); }
-.hist-pts { margin: 2px 0 0; font-family: var(--math); overflow-wrap: anywhere; }
-.hist-time { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
-.hist-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
-
-.empty { margin: 0; color: var(--muted); }
-
-@media (min-width: 36rem) {
-  .hist { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-}
-
-/* ============================================================
-   Final answer card (first thing in the results)
-   ============================================================ */
-
-.final {
-  position: relative;
-  min-width: 0;
-  margin-bottom: var(--s3);
-  padding: clamp(1rem, 4vw, 1.5rem);
-  background: #f1faf4;
-  border: 2px solid var(--good);
-  border-radius: var(--r);
-  box-shadow: 4px 4px 0 #bfe3cb;
-  scroll-margin-top: 1rem;
-}
-/* FINAL ANSWER card (green, top of results) */
-.final h3 {
-  margin: 0 0 var(--s1);
-  font-family: var(--hand);
-  font-size: clamp(1.8rem, 6vw, 2.3rem);
-  line-height: 1.1;
-  color: #1f6b3a;
-}
-.final .math.big { margin: 0 0 var(--s2); }
-.final .note { margin: 0; }
-
-.final-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--s1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* predictions inside the final answer card */
-.final-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s1) var(--s2);
-  padding: 0.35rem var(--s2);
-  background: #fff;
-  border: 2px solid var(--pen);
-  border-radius: 2px;
-  font-family: var(--math);
-  font-size: 1.2rem;
-  animation: pop 0.5s var(--spring) calc(var(--i) * 100ms) backwards;
-}
-.final-list b { font-variant-numeric: tabular-nums; }
-.final-list .pred-tag { font-family: var(--body); }
-.final-links { margin: var(--s2) 0 0; font-size: 0.95rem; }
-.final-links a { color: var(--accent); font-weight: 600; }
-
-/* ============================================================
-   Lots of points (no limit): counter, paste box, wider results
-   ============================================================ */
-
-/* small numbers under a letter, like a9, a8 ... a0 */
-sub { line-height: 0; }
-
-/* "7 points -> degree 6" under the input table */
-.count {
-  margin: var(--s2) 0;
-  font-family: var(--math);
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-
-/* paste box */
-/* paste box for lots of points */
-textarea {
-  display: block;
-  width: 100%;
-  min-height: 8rem;
-  padding: var(--s2);
-  resize: vertical;
-  color: var(--ink);
-  background: #fff;
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  font: inherit;
-  font-family: var(--math);
-  font-size: 1.05rem;
-  line-height: 1.5;
-  touch-action: manipulation;
-  transition: border-color 0.15s, box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
-}
-textarea:hover { border-color: var(--muted); }
-textarea:focus {
-  outline: none;
-  border-color: var(--ink);
-  box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 45%, transparent);
-  transform: translate(-1px, -1px);
-}
-
-/* paste box buttons */
-.paste-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
-  margin-top: var(--s2);
-}
-.paste-msg { font-weight: 600; color: var(--good); }
-.paste-msg.bad { color: var(--bad); }
-
-/* the "Show 20 more" buttons under the row operations */
-.more-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
-  margin: 0 0 var(--s2);
-}
-.more-steps:empty { margin: 0; }
-
-/* things that are only built when you open them */
-.lazy-body > :last-child { margin-bottom: 0; }
-
-.graph-note { margin: var(--s2) 0 0; }
-
-/* Results grow with the number of points. The script sets data-scale on
-   #output: "normal" (8 points or fewer), "wide" (9 to 20), "xl" (21+).
-   On bigger screens the box breaks out of the narrow page column and is
-   centered again, so the equations, matrices and graph get more room. */
-@media (min-width: 52rem) {
-  #output[data-scale="wide"] { --out: 72rem; }
-  #output[data-scale="xl"] { --out: 96rem; }
-
-  #output[data-scale="wide"],
-  #output[data-scale="xl"] {
-    --out-w: min(var(--out), 100vw - 2 * var(--side) - 1rem);
-    width: var(--out-w);
-    margin-left: calc(50% - var(--out-w) / 2);
+// limits for the input table
+const MIN_POINTS = 2;
+/* There is no maximum number of points now. Up to 8 points the unknowns
+   are a, b, c ... h. After that they are "a" with a small number (a9, a8
+   ... a0), because the alphabet would run out (and x is already taken). */
+// one letter per unknown: a, b, c, d...
+const LETTERS = "abcdefgh".split("");
+// limits that keep the page from getting too heavy
+const FULL_STEPS_MAX = 30; /* up to here we show every row operation */
+const LONG_LIST = 12;      /* above this, long lists get shortened */
+const BIG_EQ_MAX = 60;     /* above this, the equations start folded away */
+const SLOW_AT = 40;        /* above this we say "Solving..." and keep the page alive */
+
+/* the name of unknown number i when there are n of them (html) */
+// name of the unknown number i (a, b, c...)
+function coefName(i, n) {
+  return n <= LETTERS.length ? LETTERS[i] : `a<sub>${n - 1 - i}</sub>`;
+}
+
+/* "a, b, c, d"  or, for long lists,  "a11, a10, a9, ..., a0" */
+// the unknowns as text, like 'a, b, c, d'
+function unknownList(n) {
+  const names = [];
+  for (let i = 0; i < n; i++) names.push(`<i>${coefName(i, n)}</i>`);
+  if (n <= LONG_LIST) return names.join(", ");
+  return names.slice(0, 3).join(", ") + ", &hellip;, " + names[n - 1];
+}
+
+// shortcuts to the main elements, so i don't call getElementById again and again
+const els = {
+  note: document.getElementById("dataset-note"),
+  table: document.querySelector(".points"),
+  body: document.getElementById("points-body"),
+  add: document.getElementById("add-point"),
+  clear: document.getElementById("clear-points"),
+  solve: document.getElementById("solve"),
+  solveLabel: document.querySelector("#solve .lbl"),
+  replay: document.getElementById("replay"),
+  error: document.getElementById("error"),
+  output: document.getElementById("output"),
+};
+
+// the points the user typed. this is the data the whole page works from
+let rows = []; /* [{x: "text", y: "text"}] */
+
+// METHOD state: "through" = interpolation, "fit" = least squares best-fit curve
+const MAX_FIT_DEGREE = 7; /* one letter per unknown, so a..h */
+const fit = { mode: "through", degree: 2 };
+
+// fills the table with a data set
+function loadDataset(key) {
+  const set = DATASETS[key];
+  rows = set.points.map(([x, y], i) => ({ x: String(x), y: String(y), label: set.labels ? set.labels[i] : "" }));
+  els.note.textContent = set.note;
+  renderRows("all");
+  clearError();
+}
+
+/* enter: "all" = rows cascade in, a number = only that row slides in, null = none */
+// draws the input table from rows[]. 'enter' is the row that animates in
+function renderRows(enter = null) {
+  const frag = document.createDocumentFragment();
+  rows.forEach((row, i) => {
+    const tr = document.createElement("tr");
+    /* no inputmode="decimal": the iOS number pad has no minus key */
+    const attrs = 'type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"';
+    tr.innerHTML = `
+      <td class="idx">${row.label ? `<span class="lab">${row.label}</span>` : `P<sub>${i + 1}</sub>`}</td>
+      <td><input ${attrs} aria-label="x of point ${i + 1}"></td>
+      <td><input ${attrs} aria-label="y of point ${i + 1}"></td>
+      <td class="del"><button type="button" class="remove" aria-label="Remove point ${i + 1}">&times;</button></td>`;
+
+    if (enter === "all" || enter === i) {
+      tr.classList.add("enter");
+      /* cap the delay so a long table doesn't take forever to show up */
+      tr.style.setProperty("--i", enter === "all" ? Math.min(i, 10) : 0);
+    }
+
+    const [xIn, yIn] = tr.querySelectorAll("input");
+    xIn.value = row.x;
+    yIn.value = row.y;
+    xIn.addEventListener("input", () => { row.x = xIn.value; xIn.classList.remove("bad"); });
+    yIn.addEventListener("input", () => { row.y = yIn.value; yIn.classList.remove("bad"); });
+    [xIn, yIn].forEach((inp) =>
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") trySolve(); })
+    );
+
+    tr.querySelector(".remove").addEventListener("click", () => {
+      if (tr.classList.contains("leaving")) return;
+      if (rows.length <= MIN_POINTS) {
+        showError(`You need at least ${MIN_POINTS} points.`);
+        return;
+      }
+      const finish = () => {
+        rows.splice(rows.indexOf(row), 1);
+        markCustom();
+        renderRows(null);
+        clearError();
+      };
+      tr.classList.remove("enter");
+      tr.classList.add("leaving");
+      if (reduced) finish();
+      else setTimeout(finish, 220);
+    });
+    frag.appendChild(tr);
+  });
+  els.body.replaceChildren(frag);
+  els.table.classList.toggle("labeled", rows.some((r) => r.label));
+  updateCount();
+}
+
+/* "7 points -> degree 6" under the table, plus a hint when the set is big */
+// updates the 'N points -> degree N-1' text
+function updateCount() {
+  const n = rows.length;
+  syncDegree();
+  if (fit.mode === "fit") {
+    let t = `${n} points \u2192 best-fit curve of degree ${fit.degree}`;
+    if (fit.degree >= n - 1 && n > 1) t += ". At this degree the curve has to go through every point.";
+    document.getElementById("point-count").textContent = t;
+    return;
+  }
+  let text = `${n} points \u2192 degree ${n - 1}`;
+  if (n > FULL_STEPS_MAX) text += ". That is a lot of points, so the row operations are shortened (the answer is still exact).";
+  else if (n > LONG_LIST) text += ". Big sets work, but the curve can swing a lot between the dots.";
+  document.getElementById("point-count").textContent = text;
+}
+
+/* once the user edits a built-in set it becomes their own data */
+// highest degree we allow for n points
+function maxDegree(n) {
+  return Math.max(1, Math.min(MAX_FIT_DEGREE, n - 1));
+}
+
+// keeps fit.degree inside its limits and updates the - 2 + picker
+function syncDegree() {
+  const top = maxDegree(rows.length);
+  fit.degree = Math.min(top, Math.max(1, fit.degree));
+  const out = document.getElementById("degree-out");
+  if (!out) return;
+  out.textContent = fit.degree;
+  document.getElementById("degree-minus").disabled = fit.degree <= 1;
+  document.getElementById("degree-plus").disabled = fit.degree >= top;
+  const shape = SHAPES[fit.degree + 1] || "";
+  const warn = fit.degree >= 4 ? " Higher degrees can wiggle between the points, so 2 or 3 is usually enough for a trend." : "";
+  document.getElementById("degree-hint").textContent = (shape ? `Degree ${fit.degree} is ${shape}.` : "") + warn;
+}
+
+// sets the method (and degree) and updates the radios. used by the history too
+function setMethod(mode, degree) {
+  fit.mode = mode === "fit" ? "fit" : "through";
+  if (degree) fit.degree = Number(degree) || fit.degree;
+  const radio = document.querySelector(`input[name="method"][value="${fit.mode}"]`);
+  if (radio) radio.checked = true;
+  document.getElementById("degree-row").hidden = fit.mode !== "fit";
+  updateCount();
+}
+
+// METHOD picker: radios and the - + degree buttons
+function methodInit() {
+  document.querySelectorAll('input[name="method"]').forEach((r) => {
+    r.addEventListener("change", () => setMethod(r.value));
+  });
+  document.getElementById("degree-minus").addEventListener("click", () => { fit.degree--; updateCount(); });
+  document.getElementById("degree-plus").addEventListener("click", () => { fit.degree++; updateCount(); });
+  setMethod(fit.mode);
+}
+
+// when the user edits a row the label changes to 'My own points'
+function markCustom() {
+  if (dd.key !== "custom") {
+    setDataset("custom");
+    els.note.textContent = DATASETS.custom.note;
+    rows.forEach((r) => { r.label = ""; });
+    els.table.classList.remove("labeled");
+    els.body.querySelectorAll(".idx").forEach((td, i) => { td.innerHTML = `P<sub>${i + 1}</sub>`; });
   }
 }
 
-/* with more room, the equations sit side by side instead of in one long list */
-#output[data-scale="wide"] #equations-out,
-#output[data-scale="wide"] #equations-out .lazy-body,
-#output[data-scale="xl"] #equations-out,
-#output[data-scale="xl"] #equations-out .lazy-body {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-  gap: var(--s3);
+// error message under the table (it shakes)
+function showError(msg) {
+  els.error.textContent = msg;
+  els.error.classList.remove("shake");
+  void els.error.offsetWidth;
+  els.error.classList.add("shake");
 }
-#output[data-scale="wide"] #equations-out > details,
-#output[data-scale="xl"] #equations-out > details { grid-column: 1 / -1; }
-#output[data-scale="wide"] .eq-block,
-#output[data-scale="xl"] .eq-block { margin: 0; min-width: 0; }
+// hides the error
+function clearError() { els.error.textContent = ""; }
 
-/* A term like 18147938995722229825035501303900985a44 can be wider than the
-   whole screen when there are lots of points. As an inline-block it stays in
-   one piece while it fits, and only breaks inside itself if it really has to. */
-/* results area for lots of points */
-#output .t {
-  display: inline-block;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  vertical-align: baseline;
+els.body.addEventListener("input", markCustom);
+
+els.add.addEventListener("click", () => {
+  rows.push({ x: "", y: "" });
+  markCustom();
+  renderRows(rows.length - 1);
+  clearError();
+  const inputs = els.body.querySelectorAll("input");
+  inputs[inputs.length - 2].focus();
+});
+
+els.clear.addEventListener("click", () => {
+  rows = [0, 1, 2].map(() => ({ x: "", y: "" }));
+  markCustom();
+  renderRows("all");
+  els.output.hidden = true;
+  clearError();
+});
+
+/* ---------- paste many points at once ----------
+   One point per line: "3, 7.5" or "3 7.5" or "(3, 7.5)". Two columns
+   copied from a spreadsheet work too, since those come with a tab. */
+// paste box (lots of points at once)
+const pasteEls = {
+  box: document.getElementById("paste-box"),
+  add: document.getElementById("paste-add"),
+  msg: document.getElementById("paste-msg"),
+};
+
+// reads pasted text, one point per line, 'x, y' or 'x y'
+function parsePasted(text) {
+  const pts = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue; /* blank lines are fine */
+    const parts = line.replace(/[()\[\]]/g, " ").split(/[\s,;]+/).filter(Boolean);
+    if (parts.length !== 2 || !parseNumber(parts[0]) || !parseNumber(parts[1])) {
+      return { error: `Line ${i + 1} needs two numbers, like "3, 7.5".` };
+    }
+    pts.push({ x: parts[0], y: parts[1] });
+  }
+  if (!pts.length) return { error: "Paste at least one point first." };
+  return { pts };
 }
 
-.more-count { align-self: center; font-size: 0.9rem; color: var(--muted); }
-
-/* when "Solve" scrolls to the results, keep the heading below the sticky step bar */
-#output { scroll-margin-top: 4.5rem; }
+pasteEls.add.addEventListener("click", () => {
+  const got = parsePasted(pasteEls.box.value);
+  pasteEls.msg.classList.toggle("bad", !!got.error);
+  if (got.error) {
+    pasteEls.msg.textContent = got.error;
+    return;
+  }
+  markCustom();
+  /* empty rows would just be in the way, so the pasted points replace them */
+  rows = rows.filter((r) => r.x.trim() || r.y.trim());
+  rows.push(...got.pts.map((p) => ({ x: p.x, y: p.y })));
+  while (rows.length < MIN_POINTS) rows.push({ x: "", y: "" });
+  renderRows("all");
+  clearError();
+  pasteEls.box.value = "";
+  pasteEls.msg.textContent = `Added ${got.pts.length} point${got.pts.length > 1 ? "s" : ""}. You now have ${rows.length}.`;
+});
 
 /* ============================================================
-   Method picker: through every point / best-fit (least squares)
+   6. Writing the math
    ============================================================ */
 
-/* fieldset reset, so it looks like the other boxes on the sheet */
-.method {
-  margin: var(--s3) 0 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.method legend {
-  padding: 0;
-  margin-bottom: var(--s1);
-  font-weight: 600;
+/* n = how many unknowns there are (the lessons always have 4) */
+// writes the letter in italic
+const letter = (i, n = LETTERS.length) => `<i>${coefName(i, n)}</i>`;
+
+/* Each term is wrapped in <span class="t"> so that on a narrow screen
+   a long equation breaks between terms instead of scrolling sideways. */
+// joins the terms with + or - and puts the sign in the right place
+function joinTerms(bodies, negatives = []) {
+  return bodies
+    .map((body, i) => {
+      const neg = negatives[i];
+      return i === 0
+        ? `<span class="t">${neg ? MINUS : ""}${body}</span>`
+        : `<span class="t">${neg ? MINUS : "+"} ${body}</span>`;
+    })
+    .join(" ");
 }
 
-/* two big choices side by side (stacked on small phones) */
-.method-opts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--s1);
-}
-.mopt { position: relative; display: block; }
-
-/* the real radio is hidden but still works with keyboard and screen readers */
-.mopt input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.mbox {
-  display: grid;
-  gap: 2px;
-  align-content: center;
-  min-height: 44px;
-  padding: 0.55rem var(--s2);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: var(--sheet);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
-}
-.mbox small { color: var(--muted); }
-.mopt input:checked + .mbox {
-  border-color: var(--accent);
-  background: #eef4ff;
-  box-shadow: 3px 3px 0 var(--accent);
-  transform: translate(-1px, -1px);
-}
-.mopt input:focus-visible + .mbox {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-}
-@media (hover: hover) {
-  .mopt input:not(:checked):hover + .mbox { border-color: var(--ink); }
+/* a + b - 2c ...  from a list of coefficients (zeros are skipped) */
+// writes a line like ax + by + cz = d
+function linearHTML(coefs) {
+  const bodies = [];
+  const negs = [];
+  coefs.forEach((c, i) => {
+    if (c.isZero()) return;
+    const name = letter(i, coefs.length);
+    bodies.push(
+      c.abs().eq(new Frac(1n))
+        ? name
+        : c.isInt()
+          ? `${c.abs().n}${name}`
+          : `(${fixMinus(fraction(c.abs()))})${name}`
+    );
+    negs.push(c.isNeg());
+  });
+  return bodies.length ? joinTerms(bodies, negs) : "0";
 }
 
-/* degree picker: - 2 + */
-.degree-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s1);
-  margin-top: var(--s2);
+/* a(4)^3 + b(4)^2 + c(4) + d   (before simplifying, like in the notes) */
+// the line where x is replaced by the number, before it is simplified
+function substitutionHTML(xText, degree) {
+  const x = fixMinus(xText.trim());
+  const parts = [];
+  for (let i = 0; i <= degree; i++) {
+    const k = degree - i;
+    const name = letter(i, degree + 1);
+    if (k === 0) parts.push(name);
+    else if (k === 1) parts.push(`${name}(<span class="pt">${x}</span>)`);
+    else parts.push(`${name}(<span class="pt">${x}</span>)<sup>${k}</sup>`);
+  }
+  return joinTerms(parts);
 }
-.degree-row[hidden] { display: none; }
-.degree-name { font-weight: 600; }
-.stepper {
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  font: inherit;
-  font-size: 1.4rem;
-  line-height: 1;
-  color: var(--ink);
-  background: var(--sheet);
-  border: var(--bw) solid var(--ink);
-  border-radius: var(--r);
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-}
-.stepper:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--ink); }
-.stepper:active:not(:disabled) { transform: none; box-shadow: none; }
-.stepper:disabled { opacity: 0.4; cursor: not-allowed; }
-.stepper:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.degree-out {
-  min-width: 2ch;
-  text-align: center;
-  font-family: var(--hand);
-  font-size: 1.8rem;
-  line-height: 1;
-}
-.degree-hint { flex: 1 1 12rem; color: var(--muted); font-size: 0.95rem; }
 
-/* the "which one should I use" table */
-.compare { margin-top: var(--s2); }
-.cmp {
-  width: 100%;
-  border-collapse: collapse;
-  margin: var(--s1) 0;
-  font-size: 0.95rem;
+/* ax^3 + bx^2 + cx + d  with the letters.
+   With more than 12 terms it shows the first three, "...", and the last two. */
+// the general form P(x) = ax^3 + bx^2 + cx + d
+function generalFormHTML(degree) {
+  const n = degree + 1;
+  const term = (i) => {
+    const k = degree - i;
+    const name = letter(i, n);
+    if (k === 0) return name;
+    if (k === 1) return `${name}<i>x</i>`;
+    return `${name}<i>x</i><sup>${k}</sup>`;
+  };
+  const all = Array.from({ length: n }, (_, i) => i);
+  const head = `<span class="t"><i>P</i>(<i>x</i>) =</span> `;
+  if (n <= LONG_LIST) return head + joinTerms(all.map(term));
+  return head + joinTerms(all.slice(0, 3).map(term)) +
+    ' <span class="t">+ &#8943; +</span> ' + joinTerms(all.slice(-2).map(term));
 }
-.cmp th, .cmp td {
-  padding: 0.5rem 0.6rem;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: var(--bw) solid var(--line);
-}
-.cmp th { color: var(--muted); font-weight: 600; }
 
-/* the "how good is the fit" lines after a best-fit solve */
-.fit-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-  gap: var(--s1);
-  margin: var(--s1) 0;
+/* one number in the final polynomial. Whole numbers up to 15 digits stay
+   exact; bigger ones (they happen with lots of points) are shown like 9.514e+28 */
+// formats one number inside the polynomial
+function polyNumber(abs) {
+  if (abs.isInt()) {
+    const text = abs.n.toString();
+    return text.length <= 15 ? text : trimZeros(abs.toNumber().toPrecision(4));
+  }
+  return decimal(abs);
 }
-.fit-stats div {
-  padding: 0.5rem var(--s2);
-  border: var(--bw) solid var(--line);
-  border-radius: var(--r);
-  background: var(--sheet);
-}
-.fit-stats small { display: block; color: var(--muted); }
-.fit-stats b { font-variant-numeric: tabular-nums; }
-.check .off { color: var(--muted); }
 
-@media print { .method { display: none; } }
+/* the final polynomial with the real numbers */
+// writes the final polynomial
+function polynomialHTML(coefs) {
+  const degree = coefs.length - 1;
+  const bodies = [];
+  const negs = [];
+  coefs.forEach((c, i) => {
+    if (c.isZero()) return;
+    const k = degree - i;
+    const abs = c.abs();
+    const num = polyNumber(abs);
+    let term = abs.eq(new Frac(1n)) && k > 0 ? "" : num;
+    if (k === 1) term += "<i>x</i>";
+    else if (k > 1) term += `<i>x</i><sup>${k}</sup>`;
+    bodies.push(term);
+    negs.push(c.isNeg());
+  });
+  const rhs = bodies.length ? joinTerms(bodies, negs) : "0";
+  return `<span class="t"><i>P</i>(<i>x</i>) =</span> ${rhs}`;
+}
+
+/* [x^degree, ..., x^1, x^0]. Built by multiplying one step at a time, which
+   is much faster than calling pow() for every power when there are many points. */
+// x^0, x^1, x^2... for one point (the row of the matrix)
+function powersOf(x, degree) {
+  const list = new Array(degree + 1);
+  let p = new Frac(1n);
+  for (let k = 0; k <= degree; k++) {
+    list[degree - k] = p;
+    p = p.mul(x);
+  }
+  return list;
+}
+
+/* One equation block, like in the notes: P(x) = ... line, then the boxed
+   simplified equation with its circled number. cls = extra classes. */
+// one boxed + numbered equation, with its own pen color
+function eqBlockHTML(xText, yText, i, degree, cls, row = null) {
+  const y = parseNumber(yText);
+  row = row || powersOf(parseNumber(xText), degree);
+  const xs = fixMinus(xText.trim());
+  const ys = fixMinus(yText.trim());
+  return `
+      <div class="eq-block ${cls} ink-${i % 8}" style="--i:${i}">
+        <div class="eq-line"><span class="t"><i>P</i>(<span class="pt">${xs}</span>) =</span> ${substitutionHTML(xText, degree)} <span class="t">= ${ys}</span></div>
+        <div class="eq-row">
+          <div class="eq-box">${linearHTML(row)} <span class="t">= ${show(y)}</span></div>
+          <span class="eq-num">${i + 1}</span>
+        </div>
+      </div>`;
+}
+
+/* prev = the matrix before this step, so changed cells can flash */
+// draws a matrix. the cells that changed flash yellow
+function matrixHTML(M, highlight = -1, prev = null) {
+  const n = M.length;
+  let html = `<div class="matrix-wrap"><table class="matrix"><thead><tr>`;
+  for (let j = 0; j < n; j++) html += `<th>${coefName(j, n)}</th>`;
+  html += `<th class="rhs">=</th></tr></thead><tbody>`;
+  M.forEach((row, r) => {
+    html += `<tr${r === highlight ? ' class="hl"' : ""}>`;
+    row.forEach((v, j) => {
+      const changed = prev && !prev[r][j].eq(v);
+      const cls = [j === n ? "rhs" : "", changed ? "chg" : ""].filter(Boolean).join(" ");
+      const exact = v.isInt() ? "" : ` title="${fixMinus(fraction(v))}"`;
+      html += `<td${cls ? ` class="${cls}"` : ""}${exact}>${show(v)}</td>`;
+    });
+    html += "</tr>";
+  });
+  return html + "</tbody></table></div>";
+}
+
+/* ============================================================
+   7. Solving (Gauss-Jordan elimination, step by step)
+   ============================================================ */
+
+// THE SOLVER. Gauss-Jordan row operations, and it remembers every step
+// so the page can show each matrix like the notes
+function gaussJordan(M) {
+  const n = M.length;
+  const steps = [];
+  const snap = () => M.map((r) => r.slice());
+
+  for (let col = 0; col < n; col++) {
+    let p = col;
+    while (p < n && M[p][col].isZero()) p++;
+    if (p === n) return { ok: false, steps };
+
+    if (p !== col) {
+      [M[p], M[col]] = [M[col], M[p]];
+      steps.push({ text: `Swap R${col + 1} and R${p + 1}`, m: snap(), hl: col });
+    }
+
+    const pivot = M[col][col];
+    if (!pivot.eq(new Frac(1n))) {
+      M[col] = M[col].map((v) => v.div(pivot));
+      steps.push({
+        text: `R${col + 1} \u2190 R${col + 1} \u00f7 ${show(pivot)}`,
+        m: snap(),
+        hl: col,
+      });
+    }
+
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = M[r][col];
+      if (f.isZero()) continue;
+      M[r] = M[r].map((v, j) => v.sub(f.mul(M[col][j])));
+      const sign = f.isNeg() ? "+" : "\u2212";
+      steps.push({
+        text: `R${r + 1} \u2190 R${r + 1} ${sign} ${show(f.abs())} \u00b7 R${col + 1}`,
+        m: snap(),
+        hl: r,
+      });
+    }
+  }
+  return { ok: true, steps };
+}
+
+/* Newton's divided differences. It finds the same polynomial as the matrix
+   method, but with about n*n fraction operations instead of n*n*n, so it is
+   the one we use when there are lots of points (no row operations to show).
+   Exact fractions all the way, nothing is rounded.
+   Returns the coefficients, highest power first (same order as a, b, c, d). */
+// gives the browser a breath so the page doesn't freeze on big sets
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+// faster way for very big sets (Newton divided differences)
+// same answer, no row operations to show
+async function newtonCoefs(pts, onProgress) {
+  const n = pts.length;
+  const xs = pts.map((p) => p.x);
+  const dd = pts.map((p) => p.y); /* divided differences, worked out in place */
+
+  for (let j = 1; j < n; j++) {
+    for (let i = n - 1; i >= j; i--) dd[i] = dd[i].sub(dd[i - 1]).div(xs[i].sub(xs[i - j]));
+    if (j % 3 === 0) { onProgress(0.4 * (j / n)); await pause(); } /* let the page breathe */
+  }
+
+  /* turn the Newton form into plain powers of x, one bracket at a time.
+     poly[i] is the coefficient of x^i (lowest power first for now) */
+  let poly = [dd[n - 1]];
+  for (let k = n - 2; k >= 0; k--) {
+    const next = [];
+    for (let i = 0; i <= poly.length; i++) next.push(new Frac(0n));
+    for (let i = 0; i < poly.length; i++) {
+      next[i + 1] = next[i + 1].add(poly[i]);        /* poly * x */
+      next[i] = next[i].sub(poly[i].mul(xs[k]));     /* poly * (-xk) */
+    }
+    next[0] = next[0].add(dd[k]);
+    poly = next;
+    if (k % 3 === 0) { onProgress(0.4 + 0.15 * (1 - k / n)); await pause(); }
+  }
+  return poly.reverse();
+}
+
+/* ============================================================
+   8. Solve button
+   ============================================================ */
+
+/* The row operations are drawn a few at a time, so 30 points don't make
+   hundreds of big matrices appear at once. */
+// 'Show more' buttons for long lists of steps
+const STEP_CHUNK = 20;
+// what the 'Show more' buttons need
+let stepStore = null; /* what the "Show more" buttons need */
+
+/* A <details> that only builds its inside when you open it.
+   builders are remembered here by id and cleared on every new solve. */
+// details boxes that only build their content when opened
+const lazyBuilders = new Map();
+let lazyCount = 0;
+
+// a folded box that is filled in only when you open it (saves time)
+function lazyDetails(summary, build, open = false) {
+  const id = "lz" + lazyCount++;
+  lazyBuilders.set(id, build);
+  return `<details data-lazy="${id}"${open ? ' data-built="1" open' : ""}><summary>${summary}</summary>` +
+    `<div class="lazy-body">${open ? build() : ""}</div></details>`;
+}
+
+/* "toggle" doesn't bubble, so we listen while it travels down (the true) */
+els.output.addEventListener("toggle", (e) => {
+  const box = e.target;
+  if (!box.matches || !box.matches("details[data-lazy]") || !box.open || box.dataset.built) return;
+  box.dataset.built = "1";
+  box.querySelector(".lazy-body").innerHTML = lazyBuilders.get(box.dataset.lazy)();
+}, true);
+
+/* the buttons under the row operations.
+   "Show all" is only offered when what is left is small enough for the page
+   to handle: 30 points would be about 900 matrices, nearly a million table
+   cells, and that crashes the browser tab. */
+// past this many cells we stop drawing everything
+const SHOW_ALL_CELLS = 150000;
+
+// the 'Show more steps' button
+function moreStepsHTML() {
+  const left = stepStore.steps.length - stepStore.shown;
+  if (left <= 0) return "";
+  const canShowAll = left > STEP_CHUNK && left * stepStore.cells <= SHOW_ALL_CELLS;
+  return `<button type="button" class="btn ghost small" data-more="chunk"><span class="lbl">Show ${Math.min(STEP_CHUNK, left)} more</span></button>` +
+    (canShowAll ? ` <button type="button" class="btn ghost small" data-more="all"><span class="lbl">Show all (${left.toLocaleString("en-US")} left)</span></button>` : "") +
+    `<span class="more-count">${stepStore.shown.toLocaleString("en-US")} of ${stepStore.steps.length.toLocaleString("en-US")} shown</span>`;
+}
+
+els.output.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-more]");
+  if (!btn || !stepStore) return;
+  const total = stepStore.steps.length;
+  const upto = btn.dataset.more === "all" ? total : Math.min(total, stepStore.shown + STEP_CHUNK);
+  let html = "";
+  for (let i = stepStore.shown; i < upto; i++) html += stepStore.item(stepStore.steps[i], i, "in");
+  document.getElementById("steps-list").insertAdjacentHTML("beforeend", html);
+  stepStore.shown = upto;
+  document.getElementById("steps-more").innerHTML = moreStepsHTML();
+});
+
+/* Returns true when it worked, so the button can celebrate.
+   It is async only so that very big sets can pause now and then and keep
+   the page responsive; small sets never actually wait. */
+// MAIN FUNCTION. reads the table, builds the equations, solves,
+// writes the steps, the answer, the check, then draws the graph
+async function solve() {
+  clearError();
+  els.body.querySelectorAll("input").forEach((i) => i.classList.remove("bad"));
+
+  /* read and check the input */
+  const trs = els.body.querySelectorAll("tr");
+  const pts = [];
+  let firstBad = null;
+
+  rows.forEach((row, i) => {
+    const x = parseNumber(row.x);
+    const y = parseNumber(row.y);
+    const [xIn, yIn] = trs[i].querySelectorAll("input");
+    if (!x) { xIn.classList.add("bad"); firstBad = firstBad || xIn; }
+    if (!y) { yIn.classList.add("bad"); firstBad = firstBad || yIn; }
+    pts.push({ x, y, xText: row.x, yText: row.y });
+  });
+
+  if (firstBad) {
+    showError("Every box needs a number, like 3, -1.5 or 7/4.");
+    firstBad.focus();
+    return false;
+  }
+
+  /* through every point: two points with the same x can't both be on a polynomial.
+     (best-fit is fine with repeated x, like two readings on the same day)
+     A map finds that in one pass, however many points there are. */
+  const fitting = fit.mode === "fit";
+  const seen = new Map();
+  for (let i = 0; i < pts.length; i++) {
+    const key = pts[i].x.n + "/" + pts[i].x.d;
+    if (seen.has(key) && !fitting) {
+      showError(`P${seen.get(key) + 1} and P${i + 1} have the same x. A polynomial can only give one y for each x, so change or remove one of them.`);
+      return false;
+    }
+    seen.set(key, i);
+  }
+
+  const n = pts.length; /* number of points */
+  const degree = fitting ? Math.min(fit.degree, maxDegree(n)) : n - 1;
+  const k = degree + 1; /* number of unknowns (a, b, c...) */
+  if (fitting && seen.size < k) {
+    showError(`A degree ${degree} curve needs at least ${k} different x values, but there are only ${seen.size}. Lower the degree or add points.`);
+    return false;
+  }
+  const big = n > SLOW_AT;
+  const progress = (f) => { if (big) els.solveLabel.textContent = `Solving\u2026 ${Math.round(f * 100)}%`; };
+
+  lazyBuilders.clear();
+  stepStore = null;
+
+  /* ----- setup ----- */
+  document.getElementById("setup-text").innerHTML = fitting
+    ? `Given <b>${n}</b> points, we look for the degree <b>${degree}</b> polynomial that fits them best (least squares). It will not touch every point. It stays as close as possible to all of them. That is ${k} unknowns: ${unknownList(k)}.`
+    : `Given <b>${n}</b> points, the polynomial that goes through all of them has degree <b>${degree}</b> (that is ${n} unknowns: ${unknownList(n)}).`;
+  document.getElementById("eq-note").textContent = fitting
+    ? `Every point wants P(x) = y. With ${n} points and only ${k} unknowns these equations cannot all be exactly true, so we find the best compromise.`
+    : "Every point has to satisfy P(x) = y, so each one gives us an equation.";
+  document.getElementById("solve-note").innerHTML = fitting
+    ? `Multiply both sides by the transpose of the matrix (A<sup>T</sup>A <i>x</i> = A<sup>T</sup><i>y</i>). These are the <b>normal equations</b>. They have as many equations as unknowns, so Gauss-Jordan elimination solves them exactly. Cells that just changed flash yellow.`
+    : "We have as many equations as unknowns, so we can solve them with row operations (Gauss-Jordan elimination). Each row is one boxed equation from above. Cells that just changed flash yellow.";
+  document.getElementById("general-form").innerHTML = generalFormHTML(degree);
+
+  /* ----- one equation per point ----- */
+  const powerRows = pts.map((p) => powersOf(p.x, degree)); /* x^degree ... x^0 for each point */
+  const eqAll = (cls) => pts.map((p, i) => eqBlockHTML(p.xText, p.yText, i, degree, cls, powerRows[i])).join("");
+
+  /* up to 60 equations are just shown; past that they start folded away */
+  document.getElementById("equations-out").innerHTML = n <= BIG_EQ_MAX
+    ? eqAll("reveal")
+    : lazyDetails(`Show all ${n} equations`, () => eqAll("in"));
+
+  document.getElementById("solve-vars").innerHTML = unknownList(k);
+
+  /* ----- solve ----- */
+  let coefs;
+  let stepsHTML;
+  const startMatrix = () => powerRows.map((r, i) => r.concat([pts[i].y]));
+
+  if (fitting || n <= FULL_STEPS_MAX) {
+    /* the matrix way, with every row operation.
+       best-fit: first build the normal equations (A^T A | A^T y), which is only k by k+1 */
+    let matrix;
+    if (fitting) {
+      matrix = [];
+      for (let i = 0; i < k; i++) {
+        const line = [];
+        for (let j = 0; j <= k; j++) line.push(new Frac(0n));
+        matrix.push(line);
+      }
+      for (let r = 0; r < n; r++) {
+        const row = powerRows[r];
+        for (let i = 0; i < k; i++) {
+          for (let j = 0; j < k; j++) matrix[i][j] = matrix[i][j].add(row[i].mul(row[j]));
+          matrix[i][k] = matrix[i][k].add(row[i].mul(pts[r].y));
+        }
+        if (big && r % 20 === 19) { progress(0.5 * (r / n)); await pause(); }
+      }
+    } else {
+      matrix = startMatrix();
+    }
+    const work = matrix.map((r) => r.slice());
+    const result = gaussJordan(work);
+
+    if (!result.ok) {
+      showError(fitting
+        ? `A degree ${degree} curve can't be fitted to these points. Try a lower degree.`
+        : "These points can't be solved. Check the numbers and try again.");
+      return false;
+    }
+    coefs = work.map((r) => r[k]);
+
+    const total = result.steps.length;
+    const item = (s, i, cls) => {
+      const prev = i === 0 ? matrix : result.steps[i - 1].m;
+      return `
+        <div class="step ${cls}">
+          <p class="step-title">${i + 1}. ${s.text}</p>
+          ${matrixHTML(s.m, s.hl, prev)}
+        </div>`;
+    };
+    const first = Math.min(total, STEP_CHUNK);
+    stepStore = { steps: result.steps, shown: first, item, cells: k * (k + 1) };
+
+    let firstHTML = "";
+    for (let i = 0; i < first; i++) firstHTML += item(result.steps[i], i, "reveal");
+
+    stepsHTML = `
+      <div class="step reveal">
+        <p class="step-title">${fitting ? "Start: the normal equations (A<sup>T</sup>A | A<sup>T</sup>y)" : "Start (each row is one boxed equation)"}</p>
+        ${matrixHTML(matrix)}
+      </div>
+      <details${total <= 12 ? " open" : ""}>
+        <summary>Row operations (${total.toLocaleString("en-US")})</summary>
+        <div id="steps-list">${firstHTML}</div>
+        <p class="more-steps" id="steps-more">${moreStepsHTML()}</p>
+      </details>
+      <div class="step reveal">
+        <p class="step-title">Done. Each row now reads <i>variable</i> = <i>number</i>.</p>
+        ${matrixHTML(work)}
+      </div>`;
+  } else {
+    /* lots of points: Newton's method, no row operations to show */
+    coefs = await newtonCoefs(pts, progress);
+    stepsHTML = `
+      <p class="note">With ${n} points there would be about ${(n * n).toLocaleString("en-US")} row operations, too many to read one by one.
+        So for big sets the solver uses Newton's divided differences instead. It still works with exact fractions and
+        finds the very same polynomial.</p>` +
+      lazyDetails("Show the matrix (every row is one equation)", () => matrixHTML(startMatrix()));
+  }
+  document.getElementById("matrix-steps").innerHTML = stepsHTML;
+
+  /* ----- answer ----- */
+  lastCoefs = coefs;
+  lastMode = fitting ? "fit" : "through";
+  curveMode = lastMode;
+  /* the line under the final polynomial says which method made it */
+  finalMethodText = fitting
+    ? `Best-fit curve (least squares), degree ${degree}, from ${n} points.`
+    : `Passes through all ${n} points (interpolation).`;
+  const xNums = pts.map((p) => p.x.toNumber());
+  lastXRange = [Math.min(...xNums), Math.max(...xNums)];
+  predictions.length = 0;
+  const preset = DATASETS[dd.key] && DATASETS[dd.key].predict;
+  if (preset) preset.forEach((p) => addPrediction(String(p.x), p.label));
+  renderPredictions();
+  predEls.error.textContent = "";
+
+  /* style="--i" is the animation delay step; capped so card 80 doesn't wait 7 seconds.
+     Numbers of a million or more are shown short (like 1.254e+30) so they don't wrap
+     in the middle of the digits. The exact value is still there, under the
+     number or as a tooltip when it is very long. */
+  document.getElementById("answer-values").innerHTML =
+    `<div class="values">` +
+    coefs.map((c, i) => {
+      const value = c.toNumber();
+      const compact = Math.abs(value) >= 1e6;
+      const shown = compact ? fixMinus(trimZeros(value.toPrecision(6))) : show(c);
+      const approx = c.isInt() && !compact ? "=" : "\u2248";
+      const frac = c.isInt() ? (compact ? fixMinus(c.n.toString()) : "") : fixMinus(fraction(c));
+      const exact = frac && frac.length <= 40 ? `<small>= ${frac}</small>` : "";
+      const tip = frac.length > 40 ? ` title="Exact value: ${frac}"` : "";
+      /* count-up works on plain decimals only (not 1.2e-7 style numbers) */
+      const dec = /e/i.test(shown) ? -1 : (shown.split(".")[1] || "").length;
+      return `<div class="value" style="--i:${Math.min(i, 14)}"${tip}>${letter(i, k)} ${approx} <span class="num" data-v="${value}" data-dec="${dec}">${shown}</span>${exact}</div>`;
+    }).join("") + `</div>`;
+
+  document.getElementById("answer-poly").innerHTML = polynomialHTML(coefs);
+
+
+  /* ----- check ----- */
+  let fitInfo = "";
+  if (fitting) {
+    /* best-fit: how far is each point from the curve? SSE, RMSE and R^2 */
+    let sse = new Frac(0n);
+    let sumY = new Frac(0n);
+    pts.forEach((p) => { sumY = sumY.add(p.y); });
+    const mean = sumY.div(new Frac(BigInt(n)));
+    let sst = new Frac(0n);
+    let lines = "";
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      const fitted = evalPoly(coefs, p.x);
+      const err = p.y.sub(fitted);
+      sse = sse.add(err.mul(err));
+      const dev = p.y.sub(mean);
+      sst = sst.add(dev.mul(dev));
+      lines += `<li style="--i:${Math.min(i, 14)}"><span class="off">&bull;</span> <i>P</i>(${fixMinus(p.xText.trim())}) = ${show(fitted)} <span class="off">(y = ${show(p.y)}, off by ${show(err)})</span></li>`;
+      if (big && i % 4 === 3) { progress(0.55 + 0.45 * (i / n)); await pause(); }
+    }
+    const sseN = sse.toNumber();
+    const rmse = Math.sqrt(sseN / n);
+    const r2 = sst.isZero() ? 1 : 1 - sseN / sst.toNumber();
+    const r2Text = trimZeros(r2.toFixed(4));
+    fitInfo = `R\u00b2 = ${r2Text}, so the curve explains about ${trimZeros((r2 * 100).toFixed(1))}% of the ups and downs in y.`;
+    const list = `<ul>${lines}</ul>`;
+    document.getElementById("check").innerHTML = `
+      <div class="check"><b>How good is the fit?</b> Put each x into P(x) and compare it with the real y.
+        <div class="fit-stats">
+          <div><small>Sum of squared errors</small><b>${fixMinus(trimZeros(sseN.toPrecision(6)))}</b></div>
+          <div><small>RMSE (typical error)</small><b>${fixMinus(trimZeros(rmse.toPrecision(5)))}</b></div>
+          <div><small>R\u00b2 (1 is perfect)</small><b>${r2Text}</b></div>
+        </div>
+        ${n <= LONG_LIST ? list : lazyDetails(`Show all ${n} points`, () => list)}
+      </div>`;
+  }
+  let allGood = true;
+  let items = "";
+  for (let i = 0; i < (fitting ? 0 : n); i++) {
+    const p = pts[i];
+    const sum = evalPoly(coefs, p.x);
+    const good = sum.eq(p.y);
+    if (!good) allGood = false;
+    items += `<li style="--i:${Math.min(i, 14)}"><span class="${good ? "ok" : "no"}">${good ? "\u2713" : "\u2717"}</span>` +
+      `<i>P</i>(${fixMinus(p.xText.trim())}) = ${show(sum)}</li>`;
+    if (big && i % 4 === 3) { progress(0.55 + 0.45 * (i / n)); await pause(); }
+  }
+  const checkList = `<ul>${items}</ul>`;
+  if (!fitting) document.getElementById("check").innerHTML = n <= LONG_LIST
+    ? `<div class="check"><b>Check:</b> put each x back into P(x).${checkList}</div>`
+    : `<div class="check"><b>Check:</b> put each x back into P(x).
+        <span class="${allGood ? "ok" : "no"}">${allGood ? "\u2713" : "\u2717"}</span>
+        ${allGood ? `All ${n} points come back exactly.` : "Some points do not match."}
+        ${lazyDetails(`Show all ${n} checks`, () => checkList)}</div>`;
+
+  /* ----- show it all ----- */
+  /* the results box grows with the number of points (see data-scale in the css) */
+  els.output.dataset.scale = n > 20 ? "xl" : n > 8 ? "wide" : "normal";
+  els.output.hidden = false;
+  drawGraph(
+    pts.map((p) => ({ x: p.x.toNumber(), y: p.y.toNumber() })),
+    coefs.map((c) => c.toNumber()),
+    0 /* empty grid now; the curve is drawn when the graph scrolls into view */
+  );
+  reveal(els.output);
+  saveHistory(pts);
+
+  els.output.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  return true;
+}
+
+/* the button says "Solved" for a moment */
+// after a good solve the Solve button turns green and says 'Solved' for a moment
+function celebrate() {
+  clearTimeout(doneTimer);
+  els.solveLabel.textContent = "Solved \u2713";
+  els.solve.classList.remove("done");
+  void els.solve.offsetWidth;
+  els.solve.classList.add("done");
+  doneTimer = setTimeout(() => {
+    els.solve.classList.remove("done");
+    els.solveLabel.textContent = "Solve";
+  }, 1600);
+}
+
+/* solve, then let the button say so. "solving" stops a second click
+   from starting another run while a big one is still going. */
+// so the button can go back from 'Solved' to 'Solve'
+let doneTimer = 0;
+// true while it's solving, so a double click does nothing
+let solving = false;
+// what the Solve button runs. it wraps solve() and catches errors
+async function trySolve() {
+  if (solving) return;
+  solving = true;
+  const big = rows.length > SLOW_AT;
+  if (big) {
+    els.solve.disabled = true;
+    els.solveLabel.textContent = "Solving\u2026";
+    await pause(); /* let the button repaint before the heavy part starts */
+  }
+  let ok = false;
+  try {
+    ok = await solve();
+  } finally {
+    solving = false;
+    els.solve.disabled = false;
+    if (big) els.solveLabel.textContent = "Solve";
+  }
+  if (ok) celebrate();
+}
+
+els.solve.addEventListener("click", trySolve);
+els.replay.addEventListener("click", animateGraph);
+
+/* ============================================================
+   9. Graph (sizes itself to the screen, draws itself like a pen)
+   ============================================================ */
+
+// graph: picks a nice step for the axis numbers (1, 2, 5, 10...)
+function niceStep(range, target) {
+  const rough = range / target;
+  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+  const norm = rough / mag;
+  const step = norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10;
+  return step * mag;
+}
+
+// graph: the axis marks between min and max
+function ticks(min, max, step) {
+  const list = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) {
+    list.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  }
+  return list;
+}
+
+// graph: text for an axis number
+const tickText = (v) => trimZeros(v.toFixed(2));
+
+// the graph canvas
+const canvas = document.getElementById("graph");
+// text under the graph
+const graphNote = document.getElementById("graph-note");
+// last graph data, so it can redraw when the screen is resized
+let lastGraph = null;
+let lastWidth = 0;
+// how much of the curve is drawn (0 to 1)
+let graphProgress = 1; /* 0 = just the grid, 1 = finished curve */
+let graphFrame = 0;
+
+/* The curve as a function of x.
+   For 4 points or fewer, plain Horner (the coefficients) is fine. With more
+   points, and especially big x values like years, the coefficients are
+   enormous and cancel each other out when they are turned into normal
+   decimals, so the curve would turn into noise. For those we use the
+   barycentric form straight from the points. It is the same polynomial,
+   and it stays accurate. */
+// keeps the curve values so redrawing is fast
+let curveCache = { points: null, f: null };
+let curveMode = "through"; /* "fit" = always draw from the coefficients */
+
+// makes a fast function for the curve (big sets squeeze x first so the numbers stay safe)
+function curveFunction(points, coefs) {
+  if (curveCache.points === points) return curveCache.f;
+  let f;
+  if (points.length <= 4 || curveMode === "fit") {
+    f = (x) => coefs.reduce((acc, c) => acc * x + c, 0);
+  } else {
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const lo = Math.min(...xs);
+    const scale = 4 / ((Math.max(...xs) - lo) || 1); /* squeeze x into a width of 4 */
+    const sx = xs.map((x) => (x - lo) * scale);
+
+    /* weights in log form, so 300 points can't overflow or underflow */
+    const logw = [];
+    const sign = [];
+    sx.forEach((xi, i) => {
+      let l = 0, sg = 1;
+      sx.forEach((xj, j) => {
+        if (j === i) return;
+        const d = xi - xj;
+        l -= Math.log(Math.abs(d));
+        if (d < 0) sg = -sg;
+      });
+      logw.push(l);
+      sign.push(sg);
+    });
+    const top = Math.max(...logw);
+    const w = logw.map((l, i) => sign[i] * Math.exp(l - top));
+
+    f = (x) => {
+      const t = (x - lo) * scale;
+      let num = 0, den = 0;
+      for (let i = 0; i < sx.length; i++) {
+        const d = t - sx[i];
+        if (d === 0) return ys[i]; /* exactly on a point */
+        const q = w[i] / d;
+        num += q * ys[i];
+        den += q;
+      }
+      return num / den;
+    };
+  }
+  curveCache = { points, f };
+  return f;
+}
+
+/* progress: how much of the curve is drawn (0 to 1) */
+// GRAPH. grid, axes, curve, points and the labels. progress = how far the pen got
+function drawGraph(points, coefs, progress = graphProgress) {
+  lastGraph = [points, coefs];
+  graphProgress = progress;
+
+  const W = Math.round(canvas.clientWidth);
+  if (!W) return; /* hidden */
+  lastWidth = W;
+  const small = W < 480;
+  const count = points.length;
+
+  /* more points = a taller graph. "crowd" goes from 0 (8 points or less)
+     to 1 (48 points or more) */
+  const crowd = Math.min(1, Math.max(0, (count - 8) / 40));
+  const maxH = 440 + Math.round(crowd * 360);
+  const minH = 260 + Math.round(crowd * 140);
+  const H = Math.round(Math.min(maxH, Math.max(minH, W * (0.62 + crowd * 0.25))));
+
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.height = H + "px";
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const f = curveFunction(points, coefs);
+
+  const extras = predictions.map((p) => ({
+    x: p.x.toNumber(),
+    y: p.y.toNumber(),
+    label: p.label || `x = ${fixMinus(p.xText)}`,
+  }));
+  const xs = points.map((p) => p.x).concat(extras.map((e) => e.x));
+  const ys = points.map((p) => p.y).concat(extras.map((e) => e.y));
+  let xMin = Math.min(...xs), xMax = Math.max(...xs);
+  const xPad = (xMax - xMin || 1) * 0.12;
+  xMin -= xPad; xMax += xPad;
+
+  /* How high and low should the graph go? Start from the dots, then make
+     room for the curve if it bulges out between them. With lots of points
+     it can swing wildly, so we stop at 1.5x the height of the dots. */
+  const dotLow = Math.min(...ys), dotHigh = Math.max(...ys);
+  const dotSpan = dotHigh - dotLow || 1;
+  let yLow = dotLow, yHigh = dotHigh;
+  let clipped = false;
+  for (let i = 0; i <= 300; i++) {
+    const v = f(xMin + ((xMax - xMin) * i) / 300);
+    if (!isFinite(v)) continue;
+    if (v < yLow) yLow = v;
+    if (v > yHigh) yHigh = v;
+  }
+  if (yLow < dotLow - 1.5 * dotSpan) { yLow = dotLow - 1.5 * dotSpan; clipped = true; }
+  if (yHigh > dotHigh + 1.5 * dotSpan) { yHigh = dotHigh + 1.5 * dotSpan; clipped = true; }
+  const yPad = (yHigh - yLow) * 0.25;
+  const yMin = yLow - yPad;
+  const yMax = yHigh + yPad;
+
+  /* a short note under the graph when it matters */
+  let note = "";
+  if (count > LONG_LIST && curveMode !== "fit") note = "With this many points the curve can swing far above and below the dots in between. That is normal for a polynomial that has to touch every dot.";
+  if (clipped) note += " The graph is cut off where the curve goes much higher or lower than the dots.";
+  graphNote.textContent = note.trim();
+  graphNote.hidden = !note;
+
+  const fontPx = small ? 11 : 13;
+  ctx.font = `${fontPx}px "Source Sans 3", "Segoe UI", system-ui, sans-serif`;
+
+  const xTicks = ticks(xMin, xMax, niceStep(xMax - xMin, Math.max(3, Math.floor(W / 85))));
+  const yTicks = ticks(yMin, yMax, niceStep(yMax - yMin, Math.max(3, Math.floor(H / 55))));
+
+  /* left margin fits the widest y label */
+  const labelW = Math.max(...yTicks.map((v) => ctx.measureText(tickText(v)).width));
+  const m = { l: Math.ceil(labelW) + 14, r: small ? 12 : 18, t: 14, b: small ? 28 : 32 };
+
+  const px = (x) => m.l + ((x - xMin) / (xMax - xMin)) * (W - m.l - m.r);
+  const py = (y) => H - m.b - ((y - yMin) / (yMax - yMin)) * (H - m.t - m.b);
+
+  /* grid + labels */
+  ctx.strokeStyle = "#e3eaf1";
+  ctx.fillStyle = "#5d6a82";
+  ctx.lineWidth = 1;
+  ctx.textAlign = "center";
+  xTicks.forEach((v) => {
+    ctx.beginPath(); ctx.moveTo(px(v), m.t); ctx.lineTo(px(v), H - m.b); ctx.stroke();
+    ctx.fillText(tickText(v), px(v), H - m.b + fontPx + 6);
+  });
+  ctx.textAlign = "right";
+  yTicks.forEach((v) => {
+    ctx.beginPath(); ctx.moveTo(m.l, py(v)); ctx.lineTo(W - m.r, py(v)); ctx.stroke();
+    ctx.fillText(tickText(v), m.l - 8, py(v) + fontPx * 0.35);
+  });
+
+  /* axes through zero, if zero is visible */
+  ctx.strokeStyle = "#1d2740";
+  ctx.lineWidth = 1.5;
+  if (xMin < 0 && xMax > 0) {
+    ctx.beginPath(); ctx.moveTo(px(0), m.t); ctx.lineTo(px(0), H - m.b); ctx.stroke();
+  }
+  if (yMin < 0 && yMax > 0) {
+    ctx.beginPath(); ctx.moveTo(m.l, py(0)); ctx.lineTo(W - m.r, py(0)); ctx.stroke();
+  }
+
+  /* the curve, clipped to the plot area, drawn left to right.
+     Wider graphs and bigger sets get more samples so wiggles stay smooth. */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(m.l, m.t, W - m.l - m.r, H - m.t - m.b);
+  ctx.clip();
+
+  const samples = Math.min(1600, Math.max(120, Math.round(W * 1.5)));
+  const last = Math.floor(samples * progress);
+  if (progress > 0) {
+    ctx.strokeStyle = "#2f6fdb";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    let pen = false; /* lift the pen over any gap where the value isn't a number */
+    for (let i = 0; i <= last; i++) {
+      const x = xMin + ((xMax - xMin) * i) / samples;
+      const v = f(x);
+      if (!isFinite(v)) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(px(x), py(v)); pen = true; }
+      else ctx.lineTo(px(x), py(v));
+    }
+    ctx.stroke();
+
+    /* the pen tip, while it is still writing */
+    if (progress < 1) {
+      const x = xMin + ((xMax - xMin) * last) / samples;
+      const v = f(x);
+      if (isFinite(v)) {
+        ctx.beginPath();
+        ctx.arc(px(x), py(v), 5, 0, Math.PI * 2);
+        ctx.fillStyle = "#1d2740";
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+
+  /* the points pop in when the curve reaches them.
+     They get smaller when there are lots, so they don't pile up. */
+  const dotR = count > 60 ? 3 : count > 30 ? 4 : small ? 5 : 6;
+  points.forEach((p, i) => {
+    const reach = (p.x - xMin) / (xMax - xMin);
+    const t = Math.min(1, Math.max(0, (progress - reach) / 0.07));
+    if (t <= 0) return;
+    ctx.beginPath();
+    ctx.arc(px(p.x), py(p.y), dotR * ease.back(t), 0, Math.PI * 2);
+    ctx.fillStyle = PENS[i % 8];
+    ctx.fill();
+    ctx.lineWidth = count > 30 ? 1 : 2;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+  });
+
+  /* predictions: white diamonds with a label, they appear when the pen reaches them */
+  extras.forEach((e) => {
+    const reach = (e.x - xMin) / (xMax - xMin);
+    const t = Math.min(1, Math.max(0, (progress - reach) / 0.07));
+    if (t <= 0) return;
+    const cx = px(e.x), cy = py(e.y);
+    const r = (small ? 6 : 7.5) * ease.back(t);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "#1d2740";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.rect(-r, -r, r * 2, r * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    if (t >= 1) {
+      ctx.font = `600 ${fontPx}px "Source Sans 3", "Segoe UI", system-ui, sans-serif`;
+      ctx.fillStyle = "#1d2740";
+      ctx.textAlign = cx > W - 70 ? "right" : "center";
+      const above = cy - r - 8 > m.t + fontPx;
+      ctx.fillText(e.label, cx > W - 70 ? cx + r : cx, above ? cy - r - 8 : cy + r + fontPx + 6);
+    }
+  });
+
+  canvas.setAttribute(
+    "aria-label",
+    `Graph of the polynomial through ${points.length} points` +
+      (extras.length ? `, with ${extras.length} prediction${extras.length > 1 ? "s" : ""}` : "")
+  );
+}
+
+// the pen animation (also used by the Replay button)
+function animateGraph() {
+  if (!lastGraph) return;
+  cancelAnimationFrame(graphFrame);
+  if (reduced) {
+    drawGraph(lastGraph[0], lastGraph[1], 1);
+    return;
+  }
+  const start = performance.now();
+  const duration = 1600;
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    drawGraph(lastGraph[0], lastGraph[1], ease.inOut(t));
+    if (t < 1) graphFrame = requestAnimationFrame(tick);
+  };
+  graphFrame = requestAnimationFrame(tick);
+}
+
+/* redraw when the width changes (rotate phone, resize window), once per frame */
+// redraw the graph when the screen changes or rotates
+let resizeFrame = 0;
+if ("ResizeObserver" in window) {
+  new ResizeObserver(() => {
+    if (!lastGraph || resizeFrame) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = 0;
+      if (Math.round(canvas.clientWidth) !== lastWidth) drawGraph(lastGraph[0], lastGraph[1]);
+    });
+  }).observe(canvas);
+}
+
+/* ============================================================
+   10. Little effects
+   ============================================================ */
+
+/* numbers in the answer count up to their value */
+// numbers in the answer count up from 0
+function countUp(root) {
+  if (reduced) return;
+  root.querySelectorAll(".num").forEach((el, i) => {
+    const to = Number(el.dataset.v);
+    const dec = Number(el.dataset.dec);
+    if (!isFinite(to) || dec < 0) return;
+
+    const finalText = el.textContent;
+    const delay = 250 + Math.min(i, 14) * 90; /* capped for long answers */
+    const duration = 900;
+    const t0 = performance.now() + delay;
+
+    el.textContent = fixMinus((0).toFixed(dec));
+    const tick = (now) => {
+      if (now < t0) { requestAnimationFrame(tick); return; }
+      const t = Math.min(1, (now - t0) / duration);
+      if (t < 1) {
+        el.textContent = fixMinus((to * ease.out(t)).toFixed(dec));
+        requestAnimationFrame(tick);
+      } else {
+        el.textContent = finalText; /* exact value at the end */
+      }
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/* a few pen-colored dots fly out of the "Solution" heading */
+// the colored dots that fly out of the Solution heading
+function burst(host, left, top) {
+  if (reduced) return;
+  const layer = document.createElement("div");
+  layer.className = "burst";
+  if (left) layer.style.left = left;
+  if (top) layer.style.top = top;
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const dist = 40 + Math.random() * 50;
+    const dot = document.createElement("span");
+    dot.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+    dot.style.setProperty("--dy", `${Math.sin(angle) * dist}px`);
+    dot.style.setProperty("--c", PENS[i % PENS.length]);
+    layer.appendChild(dot);
+  }
+  host.appendChild(layer);
+  setTimeout(() => layer.remove(), 1200);
+}
+
+/* ink ripple under the finger or cursor on every button */
+document.addEventListener("pointerdown", (e) => {
+  const btn = e.target.closest(".btn");
+  if (!btn || reduced) return;
+  const box = btn.getBoundingClientRect();
+  const size = Math.max(box.width, box.height) * 2;
+  const ring = document.createElement("span");
+  ring.className = "ripple";
+  ring.style.cssText =
+    `width:${size}px;height:${size}px;` +
+    `left:${e.clientX - box.left - size / 2}px;top:${e.clientY - box.top - size / 2}px`;
+  btn.appendChild(ring);
+  ring.addEventListener("animationend", () => ring.remove());
+});
+
+/* the title drops in one letter at a time */
+// splits the title into letters so each one can drop in and jump
+function splitTitle() {
+  const h1 = document.getElementById("title");
+  const text = h1.textContent;
+  let i = 0;
+  h1.innerHTML = text
+    .split(" ")
+    .map((word) =>
+      `<span class="word" aria-hidden="true">${[...word]
+        .map((ch) => `<span class="ch" style="--i:${i++};--c:${PENS[i % PENS.length]}">${ch}</span>`)
+        .join("")}</span>`
+    )
+    .join(" ");
+}
+
+/* ============================================================
+   11. Predictions (the "Predict" box after solving)
+   ============================================================ */
+
+// last answer, used by the Predict box
+let lastCoefs = null;
+let lastMode = "through"; /* method of the last solve */
+let finalMethodText = "";
+let lastXRange = [0, 0];
+// the x values the user wants to predict
+const predictions = []; /* {x: Frac, xText, y: Frac, label} */
+// most predictions at once
+const MAX_PREDICTIONS = 6;
+
+// elements of the Predict box
+const predEls = {
+  input: document.getElementById("predict-x"),
+  add: document.getElementById("predict-add"),
+  list: document.getElementById("prediction-list"),
+  warn: document.getElementById("predict-warn"),
+  error: document.getElementById("predict-error"),
+};
+
+/* P(x) with exact fractions (Horner's method) */
+// puts x into the polynomial (Horner's way)
+function evalPoly(coefs, x) {
+  return coefs.reduce((acc, c) => acc.mul(x).add(c), new Frac(0n));
+}
+
+// adds one prediction like P(6)
+function addPrediction(xText, label = "") {
+  if (!lastCoefs || predictions.length >= MAX_PREDICTIONS) return false;
+  const x = parseNumber(xText);
+  if (!x) return false;
+  predictions.push({ x, xText: xText.trim(), y: evalPoly(lastCoefs, x), label });
+  return true;
+}
+
+/* 29219 -> 29,219 (whole numbers only) */
+// big numbers with commas (29,219)
+function bigNum(f) {
+  return f.isInt() ? fixMinus(f.n.toLocaleString("en-US")) : show(f);
+}
+
+/* the "Final answer" card at the top of the results */
+// FINAL ANSWER card at the top of the results
+function renderFinal() {
+  if (!lastCoefs) return;
+  document.getElementById("final-poly").innerHTML = polynomialHTML(lastCoefs);
+  document.getElementById("final-method").textContent = finalMethodText;
+  const box = document.getElementById("final-preds");
+  box.innerHTML = predictions.length
+    ? '<ul class="final-list">' +
+      predictions
+        .map((p, i) => {
+          const xs = fixMinus(p.xText);
+          return `<li class="ink-${(i + 4) % 8}" style="--i:${i}">
+            <span class="pred-tag">${p.label || "x = " + xs}</span>
+            <span><i>P</i>(${xs}) = <b>${bigNum(p.y)}</b></span></li>`;
+        })
+        .join("") +
+      "</ul>"
+    : '<p class="note">Want a prediction? Type an x in the <a href="#predict-sheet">Predict box</a> below.</p>';
+}
+
+// list of predictions
+function renderPredictions() {
+  predEls.list.innerHTML = predictions
+    .map((p, i) => {
+      const xs = fixMinus(p.xText);
+      return `<li class="pred ink-${(i + 4) % 8}" style="--i:${i}">
+        <span class="pred-tag">${p.label || "x = " + xs}</span>
+        <span class="pred-expr"><i>P</i>(${xs}) = <b>${bigNum(p.y)}</b></span>
+        <button type="button" class="pred-x" data-i="${i}" aria-label="Remove prediction ${i + 1}">&times;</button>
+      </li>`;
+    })
+    .join("");
+
+  const [lo, hi] = lastXRange;
+  const outside = predictions.some((p) => {
+    const v = p.x.toNumber();
+    return v < lo || v > hi;
+  });
+  renderFinal();
+  predEls.warn.hidden = !outside;
+  if (outside) {
+    predEls.warn.innerHTML =
+      `Heads up: your data only covers x = ${fixMinus(trimZeros(String(lo)))} to ${fixMinus(trimZeros(String(hi)))}. ` +
+      (lastMode === "fit"
+        ? `A best-fit curve follows the trend of your data, but a polynomial can bend sharply outside it, so treat these as rough guesses.`
+        : `A polynomial is built to pass through your points, not to forecast, so out there it can be far from what really happens.`);
+  }
+}
+
+// redraw the graph right away (when a prediction is added)
+function redrawGraphNow() {
+  if (lastGraph) drawGraph(lastGraph[0], lastGraph[1]);
+}
+
+// Predict box buttons
+function predictInit() {
+  const go = () => {
+    predEls.error.textContent = "";
+    if (!lastCoefs) return;
+    const text = predEls.input.value;
+    if (!parseNumber(text)) {
+      predEls.error.textContent = "Type a number, like 6 or 6.5.";
+      return;
+    }
+    if (predictions.length >= MAX_PREDICTIONS) {
+      predEls.error.textContent = `Up to ${MAX_PREDICTIONS} predictions. Remove one first.`;
+      return;
+    }
+    addPrediction(text);
+    predEls.input.value = "";
+    renderPredictions();
+    redrawGraphNow();
+  };
+  predEls.add.addEventListener("click", go);
+  predEls.input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  predEls.list.addEventListener("click", (e) => {
+    const btn = e.target.closest(".pred-x");
+    if (!btn) return;
+    predictions.splice(Number(btn.dataset.i), 1);
+    renderPredictions();
+    redrawGraphNow();
+  });
+}
+
+/* ============================================================
+   12. Page options (text size, motion) and the step bar
+   ============================================================ */
+
+// saves the user's choices (text size, motion) on their device
+const store = {
+  get(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } },
+  set(key, value) { try { window.localStorage.setItem(key, value); } catch (e) { /* ignore */ } },
+};
+
+// names for the text size button
+const SIZE_NAMES = ["normal", "large", "extra large"];
+
+// animations on or off
+function setMotion(on, save) {
+  reduced = !on;
+  document.documentElement.dataset.motion = on ? "on" : "off";
+  const btn = document.getElementById("tool-motion");
+  btn.setAttribute("aria-pressed", String(on));
+  btn.querySelector(".tl").textContent = on ? "Motion on" : "Motion off";
+  if (save) store.set("cd-motion", on ? "on" : "off");
+}
+
+// text size normal / large / extra large
+function setSize(i, save) {
+  document.documentElement.dataset.size = String(i);
+  const next = SIZE_NAMES[(i + 1) % SIZE_NAMES.length];
+  document.getElementById("tool-size").setAttribute(
+    "aria-label",
+    `Text size: ${SIZE_NAMES[i]}. Press to switch to ${next}.`
+  );
+  if (save) store.set("cd-size", String(i));
+}
+
+// loads the saved choices when the page opens
+function initPrefs() {
+  const saved = store.get("cd-motion");
+  const systemCalm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  setMotion(saved ? saved === "on" : !systemCalm, false);
+
+  const size = Number(store.get("cd-size"));
+  setSize(size >= 0 && size <= 2 ? size : 0, false);
+
+  document.getElementById("tool-motion").addEventListener("click", () => setMotion(reduced, true));
+  document.getElementById("tool-size").addEventListener("click", () => {
+    const now = Number(document.documentElement.dataset.size) || 0;
+    setSize((now + 1) % SIZE_NAMES.length, true);
+  });
+}
+
+// sticky step bar: progress line and which step is highlighted
+function initNav() {
+  /* thin progress bar at the top of the page */
+  const bar = document.getElementById("progress-bar");
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const root = document.documentElement;
+    const max = root.scrollHeight - root.clientHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, root.scrollTop / max) : 0})`;
+  };
+  window.addEventListener("scroll", () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  update();
+
+  /* the pill for the section you are reading lights up */
+  const links = [...document.querySelectorAll(".steps-nav a")];
+  const byId = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+  const strip = document.querySelector(".steps-nav ol");
+
+  function setActive(id) {
+    const current = byId.get(id);
+    links.forEach((a) => {
+      const on = a === current;
+      a.classList.toggle("active", on);
+      if (on) a.setAttribute("aria-current", "step");
+      else a.removeAttribute("aria-current");
+    });
+    if (current && strip.scrollTo) {
+      strip.scrollTo({
+        left: current.offsetLeft - strip.clientWidth / 2 + current.offsetWidth / 2,
+        behavior: reduced ? "auto" : "smooth",
+      });
+    }
+  }
+
+  if ("IntersectionObserver" in window) {
+    const spy = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); }),
+      { rootMargin: "-45% 0px -50% 0px" }
+    );
+    byId.forEach((a, id) => {
+      const section = document.getElementById(id);
+      if (section) spy.observe(section);
+    });
+  }
+}
+
+/* ============================================================
+   13. Canvas helpers for the lesson pictures
+   ============================================================ */
+
+// colors for the chalkboard drawings
+const CHALK = {
+  text: "#f3efe2",
+  dim: "rgba(243, 239, 226, 0.6)",
+  grid: "rgba(243, 239, 226, 0.1)",
+  yellow: "#ffd84d",
+};
+
+// keeps a number between lo and hi
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+/* sizes a canvas to its box and the screen's pixel density */
+// makes a canvas sharp on phones (pixel ratio) and the right size
+function fitCanvas(canvas, ratio, minH, maxH) {
+  const W = Math.round(canvas.clientWidth);
+  if (!W) return null;
+  const H = Math.round(clamp(W * ratio, minH, maxH));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.height = H + "px";
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  return { ctx, W, H };
+}
+
+/* redraw when the width changes (rotating a phone, resizing a window) */
+// redraws a canvas when its width changes
+function watchWidth(canvas, redraw) {
+  if (!("ResizeObserver" in window)) return;
+  let last = Math.round(canvas.clientWidth);
+  let frame = 0;
+  new ResizeObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const w = Math.round(canvas.clientWidth);
+      if (w && w !== last) { last = w; redraw(); }
+    });
+  }).observe(canvas);
+}
+
+/* runs step(0..1) over `duration` ms; returns a function that stops it */
+// small animation helper (0 to 1 over some time)
+function tween(duration, step, done) {
+  if (reduced) {
+    step(1);
+    if (done) done();
+    return () => {};
+  }
+  let raf = 0;
+  let stopped = false;
+  const t0 = performance.now();
+  const tick = (now) => {
+    if (stopped) return;
+    const t = Math.min(1, (now - t0) / duration);
+    step(t);
+    if (t < 1) raf = requestAnimationFrame(tick);
+    else if (done) done();
+  };
+  raf = requestAnimationFrame(tick);
+  return () => { stopped = true; cancelAnimationFrame(raf); };
+}
+
+/* chalk-colored grid + axes; returns helpers to convert between data and pixels */
+// chalkboard graph with axes, used by lessons 1 and 2
+function chalkPlane(canvas, dom, ratio, minH, maxH, step) {
+  const fit = fitCanvas(canvas, ratio, minH, maxH);
+  if (!fit) return null;
+  const { ctx, W, H } = fit;
+  const m = { l: 30, r: 12, t: 12, b: 24 };
+  const px = (x) => m.l + ((x - dom.xMin) / (dom.xMax - dom.xMin)) * (W - m.l - m.r);
+  const py = (y) => H - m.b - ((y - dom.yMin) / (dom.yMax - dom.yMin)) * (H - m.t - m.b);
+  const ix = (cx) => dom.xMin + ((cx - m.l) / (W - m.l - m.r)) * (dom.xMax - dom.xMin);
+  const iy = (cy) => dom.yMin + ((H - m.b - cy) / (H - m.t - m.b)) * (dom.yMax - dom.yMin);
+
+  ctx.font = '11px "Source Sans 3", "Segoe UI", system-ui, sans-serif';
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = CHALK.grid;
+  ctx.fillStyle = CHALK.dim;
+
+  ctx.textAlign = "center";
+  for (let x = Math.ceil(dom.xMin / step) * step; x <= dom.xMax; x += step) {
+    ctx.beginPath(); ctx.moveTo(px(x), m.t); ctx.lineTo(px(x), H - m.b); ctx.stroke();
+    ctx.fillText(fixMinus(String(x)), px(x), H - m.b + 15);
+  }
+  ctx.textAlign = "right";
+  for (let y = Math.ceil(dom.yMin / step) * step; y <= dom.yMax; y += step) {
+    ctx.beginPath(); ctx.moveTo(m.l, py(y)); ctx.lineTo(W - m.r, py(y)); ctx.stroke();
+    ctx.fillText(fixMinus(String(y)), m.l - 6, py(y) + 4);
+  }
+
+  ctx.strokeStyle = CHALK.dim;
+  ctx.lineWidth = 1.5;
+  if (dom.xMin < 0 && dom.xMax > 0) {
+    ctx.beginPath(); ctx.moveTo(px(0), m.t); ctx.lineTo(px(0), H - m.b); ctx.stroke();
+  }
+  if (dom.yMin < 0 && dom.yMax > 0) {
+    ctx.beginPath(); ctx.moveTo(m.l, py(0)); ctx.lineTo(W - m.r, py(0)); ctx.stroke();
+  }
+  return { ctx, W, H, m, px, py, ix, iy };
+}
+
+/* the curve through the points (Lagrange form, plain numbers) */
+// curve through any points (used by lesson 1 so you can drag the dots)
+function lagrange(pts, x) {
+  let sum = 0;
+  for (let i = 0; i < pts.length; i++) {
+    let term = pts[i].y;
+    for (let j = 0; j < pts.length; j++) {
+      if (j !== i) term *= (x - pts[j].x) / (pts[i].x - pts[j].x);
+    }
+    sum += term;
+  }
+  return sum;
+}
+
+/* ============================================================
+   14. Lesson 1: the dot playground
+   ============================================================ */
+
+// LESSON 1 state: the dot playground
+const pg = {
+  canvas: document.getElementById("pg-canvas"),
+  dom: { xMin: 0, xMax: 10, yMin: 0, yMax: 10 },
+  pts: [],
+  sel: 0,
+  drag: -1,
+  plane: null,
+  frame: 0,
+  stop: null,
+};
+// starting dots
+const PG_START = [[1, 3], [3.6, 7.2], [6.2, 2.6], [9, 6.4]];
+// dots can't be closer than this in x (the curve would explode)
+const PG_MIN_GAP = 0.3;
+// most dots in the playground
+const PG_MAX = 8;
+// name of the curve for each number of dots (shown in lesson 1)
+const SHAPES = {
+  2: "a straight line",
+  3: "a parabola",
+  4: "a cubic curve",
+  5: "a quartic curve",
+  6: "a quintic curve",
+  7: "a degree 6 curve",
+  8: "a degree 7 curve",
+};
+
+// draws the playground: dots and the curve through them
+function pgDraw() {
+  cancelAnimationFrame(pg.frame);
+  const pl = chalkPlane(pg.canvas, pg.dom, 0.7, 250, 420, 2);
+  if (!pl) return;
+  pg.plane = pl;
+  const { ctx, W, H, m, px, py } = pl;
+  const now = performance.now();
+
+  /* the curve */
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(m.l, m.t, W - m.l - m.r, H - m.t - m.b);
+  ctx.clip();
+  ctx.strokeStyle = CHALK.yellow;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  const n = Math.max(80, Math.round(W / 2));
+  for (let i = 0; i <= n; i++) {
+    const x = pg.dom.xMin + ((pg.dom.xMax - pg.dom.xMin) * i) / n;
+    const y = lagrange(pg.pts, x);
+    if (i === 0) ctx.moveTo(px(x), py(y));
+    else ctx.lineTo(px(x), py(y));
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  /* the dots */
+  let animating = false;
+  pg.pts.forEach((p, i) => {
+    const t = clamp((now - (p.born || 0)) / 350, 0, 1);
+    if (t < 1) animating = true;
+    const r = 10 * ease.back(t);
+    if (r <= 0) return;
+    const cx = px(p.x), cy = py(p.y);
+
+    if (i === pg.sel) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = CHALK.text;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = PENS[i % 8];
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#1d2124";
+    ctx.stroke();
+
+    ctx.fillStyle = "#1d2124";
+    ctx.font = 'bold 11px "Source Sans 3", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(String(i + 1), cx, cy + 4);
+  });
+
+  /* coordinates of the selected dot */
+  const s = pg.pts[pg.sel];
+  if (s) {
+    ctx.font = '12px "Source Sans 3", system-ui, sans-serif';
+    ctx.fillStyle = CHALK.text;
+    ctx.textAlign = "center";
+    const label = `(${s.x.toFixed(1)}, ${s.y.toFixed(1)})`;
+    const lx = clamp(px(s.x), m.l + 26, W - m.r - 26);
+    const above = py(s.y) > m.t + 34;
+    ctx.fillText(label, lx, above ? py(s.y) - 20 : py(s.y) + 28);
+  }
+
+  if (animating && !reduced) pg.frame = requestAnimationFrame(pgDraw);
+}
+
+// text pops when it changes
+function bumpText(el, text) {
+  const value = String(text);
+  if (el.textContent === value) return;
+  el.textContent = value;
+  el.classList.remove("bump");
+  void el.offsetWidth;
+  el.classList.add("bump");
+}
+
+// text like '4 dots -> degree 3'
+function pgInfo() {
+  const n = pg.pts.length;
+  bumpText(document.getElementById("pg-n"), n);
+  bumpText(document.getElementById("pg-deg"), n - 1);
+  document.getElementById("pg-name").textContent = `(${SHAPES[n]})`;
+  document.getElementById("pg-form").innerHTML = generalFormHTML(n - 1);
+}
+
+// message for screen readers
+function pgStatus(text) {
+  document.getElementById("pg-status").textContent = text;
+}
+
+// which dot is selected
+function pgSelectedText() {
+  const p = pg.pts[pg.sel];
+  return `Dot ${pg.sel + 1} is at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}).`;
+}
+
+// back to the 4 starting dots
+function pgReset() {
+  if (pg.stop) pg.stop();
+  const now = performance.now();
+  pg.pts = PG_START.map(([x, y], i) => ({ x, y, born: now + i * 110 }));
+  pg.sel = 0;
+  pgInfo();
+  pgDraw();
+}
+
+// add a dot
+function pgAdd() {
+  if (pg.pts.length >= PG_MAX) {
+    pgStatus(`That is the maximum: ${PG_MAX} dots.`);
+    return;
+  }
+  /* put the new dot in the middle of the widest gap */
+  const xs = pg.pts.map((p) => p.x).sort((a, b) => a - b);
+  const edges = [0.2, ...xs, 9.8];
+  let best = 0;
+  let at = 5;
+  for (let i = 0; i < edges.length - 1; i++) {
+    const gap = edges[i + 1] - edges[i];
+    if (gap > best) { best = gap; at = (edges[i] + edges[i + 1]) / 2; }
+  }
+  pg.pts.push({ x: at, y: 2 + Math.random() * 6, born: performance.now() });
+  pg.sel = pg.pts.length - 1;
+  pgInfo();
+  pgDraw();
+  pgStatus(`${pg.pts.length} dots now, so the curve has degree ${pg.pts.length - 1}.`);
+}
+
+// remove a dot
+function pgRemove() {
+  if (pg.pts.length <= 2) {
+    pgStatus("A line needs at least 2 dots.");
+    return;
+  }
+  pg.pts.splice(pg.sel, 1);
+  pg.sel = Math.min(pg.sel, pg.pts.length - 1);
+  pgInfo();
+  pgDraw();
+  pgStatus(`${pg.pts.length} dots now, so the curve has degree ${pg.pts.length - 1}.`);
+}
+
+// Shuffle button: dots glide to new random heights, the curve follows
+function pgShuffle() {
+  if (pg.stop) pg.stop();
+  const from = pg.pts.map((p) => p.y);
+  const to = pg.pts.map(() => 1 + Math.random() * 8);
+  pg.stop = tween(700, (t) => {
+    const k = ease.inOut(t);
+    pg.pts.forEach((p, i) => { p.y = from[i] + (to[i] - from[i]) * k; });
+    pgDraw();
+  });
+  pgStatus("New heights, and the curve still goes through every dot.");
+}
+
+// move dot i (drag or arrow keys)
+function pgMoveTo(i, x, y) {
+  const p = pg.pts[i];
+  const nx = clamp(x, 0.2, 9.8);
+  const ny = clamp(y, 0.3, 9.7);
+  /* two dots can't share an x: that would break "one y for each x" */
+  if (pg.pts.every((q, j) => j === i || Math.abs(q.x - nx) >= PG_MIN_GAP)) p.x = nx;
+  p.y = ny;
+  pgDraw();
+}
+
+// mouse, touch and keyboard for the playground
+function pgInit() {
+  const canvas = pg.canvas;
+
+  const pos = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return { cx: e.clientX - r.left, cy: e.clientY - r.top };
+  };
+  const nearest = (cx, cy, reach) => {
+    if (!pg.plane) return -1;
+    let best = -1;
+    let bestD = reach * reach;
+    pg.pts.forEach((p, i) => {
+      const dx = pg.plane.px(p.x) - cx;
+      const dy = pg.plane.py(p.y) - cy;
+      const d = dx * dx + dy * dy;
+      if (d <= bestD) { bestD = d; best = i; }
+    });
+    return best;
+  };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    const { cx, cy } = pos(e);
+    const i = nearest(cx, cy, 28);
+    if (i < 0) return;
+    pg.drag = i;
+    pg.sel = i;
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = "grabbing";
+    pgMoveTo(i, pg.plane.ix(cx), pg.plane.iy(cy));
+    e.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    const { cx, cy } = pos(e);
+    if (pg.drag >= 0) {
+      pgMoveTo(pg.drag, pg.plane.ix(cx), pg.plane.iy(cy));
+    } else {
+      canvas.style.cursor = nearest(cx, cy, 28) >= 0 ? "grab" : "default";
+    }
+  });
+  const release = () => {
+    if (pg.drag >= 0) pgStatus(pgSelectedText());
+    pg.drag = -1;
+    canvas.style.cursor = "default";
+  };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+
+  /* keyboard: Enter picks the next dot, arrow keys move it */
+  canvas.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 1 : 0.25;
+    const p = pg.pts[pg.sel];
+    switch (e.key) {
+      case "ArrowLeft":  pgMoveTo(pg.sel, p.x - step, p.y); break;
+      case "ArrowRight": pgMoveTo(pg.sel, p.x + step, p.y); break;
+      case "ArrowUp":    pgMoveTo(pg.sel, p.x, p.y + step); break;
+      case "ArrowDown":  pgMoveTo(pg.sel, p.x, p.y - step); break;
+      case "Enter":
+      case " ":
+        pg.sel = (pg.sel + 1) % pg.pts.length;
+        pgDraw();
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    pgStatus(pgSelectedText());
+  });
+
+  document.getElementById("pg-add").addEventListener("click", pgAdd);
+  document.getElementById("pg-remove").addEventListener("click", pgRemove);
+  document.getElementById("pg-shuffle").addEventListener("click", pgShuffle);
+  document.getElementById("pg-reset").addEventListener("click", () => {
+    pgReset();
+    pgStatus("Back to the four starting dots.");
+  });
+
+  watchWidth(canvas, pgDraw);
+  pgReset();
+}
+
+/* ============================================================
+   15. Lesson 2: why guessing fails, and the knobs game
+   ============================================================ */
+
+// LESSON 2: the two wrong guesses get a red X when you test them
+function failInit() {
+  const cards = [...document.querySelectorAll(".fail")];
+  cards.forEach((card) => {
+    const btn = card.querySelector("[data-test]");
+    btn.addEventListener("click", () => {
+      card.querySelector(".fail-work").hidden = false;
+      card.classList.add("tested");
+      btn.disabled = true;
+      btn.querySelector(".lbl").textContent = "Tested: it fails";
+      if (cards.every((c) => c.classList.contains("tested"))) {
+        document.getElementById("fail-after").hidden = false;
+        document.getElementById("rule-box").classList.add("lit");
+      }
+    });
+  });
+}
+
+// knobs game state: a, b, c, d
+const gs = {
+  canvas: document.getElementById("gs-canvas"),
+  dom: { xMin: -2, xMax: 5, yMin: -2, yMax: 6 },
+  pts: [[-1, 0], [0, 2], [4, 1], [2, 3]],
+  keys: ["a", "b", "c", "d"],
+  cfg: {
+    a: { min: -0.2, max: 0.2, step: 0.005 },
+    b: { min: -2, max: 2, step: 0.025 },
+    c: { min: -3, max: 3, step: 0.05 },
+    d: { min: -4, max: 6, step: 0.05 },
+  },
+  exact: { a: 0.025, b: -0.525, c: 1.45, d: 2 },
+  vals: { a: 0, b: 0, c: 0, d: 0 },
+  tol: 0.12,
+  won: false,
+  note: "",
+  stop: null,
+};
+
+// the polynomial made by the knob values
+const gsP = (x) => ((gs.vals.a * x + gs.vals.b) * x + gs.vals.c) * x + gs.vals.d;
+
+// writes the knob polynomial as text
+function floatPolyHTML(v) {
+  const defs = [["a", 3], ["b", 2], ["c", 1], ["d", 0]];
+  const bodies = [];
+  const negs = [];
+  defs.forEach(([k, p]) => {
+    const c = v[k];
+    if (Math.abs(c) < 1e-9) return;
+    let body = trimZeros(Math.abs(c).toFixed(3));
+    if (p === 1) body += "<i>x</i>";
+    else if (p > 1) body += `<i>x</i><sup>${p}</sup>`;
+    bodies.push(body);
+    negs.push(c < 0);
+  });
+  if (!bodies.length) return "<i>P</i>(<i>x</i>) = 0";
+  return `<span class="t"><i>P</i>(<i>x</i>) =</span> ${joinTerms(bodies, negs)}`;
+}
+
+// draws the knobs graph
+function gsDraw() {
+  const pl = chalkPlane(gs.canvas, gs.dom, 0.62, 240, 400, 1);
+  if (!pl) return 0;
+  const { ctx, W, H, m, px, py } = pl;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(m.l, m.t, W - m.l - m.r, H - m.t - m.b);
+  ctx.clip();
+  ctx.strokeStyle = CHALK.yellow;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  const n = Math.max(80, Math.round(W / 2));
+  for (let i = 0; i <= n; i++) {
+    const x = gs.dom.xMin + ((gs.dom.xMax - gs.dom.xMin) * i) / n;
+    if (i === 0) ctx.moveTo(px(x), py(gsP(x)));
+    else ctx.lineTo(px(x), py(gsP(x)));
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  let hits = 0;
+  gs.pts.forEach(([x, y], i) => {
+    const hit = Math.abs(gsP(x) - y) <= gs.tol;
+    if (hit) hits++;
+    const cx = px(x), cy = py(y);
+    if (hit) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+      ctx.strokeStyle = CHALK.text;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fillStyle = PENS[i % 8];
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#1d2124";
+    ctx.stroke();
+
+    ctx.fillStyle = CHALK.text;
+    ctx.font = '12px "Source Sans 3", system-ui, sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(fixMinus(`(${x}, ${y})`), clamp(cx, m.l + 24, W - m.r - 24), cy - 16);
+  });
+  return hits;
+}
+
+// knob moved, so redraw and check if it hits all the dots
+function gsUpdate() {
+  gs.keys.forEach((k) => {
+    document.getElementById(`o-${k}`).textContent = fixMinus(trimZeros(gs.vals[k].toFixed(3)));
+  });
+  document.getElementById("gs-poly").innerHTML = floatPolyHTML(gs.vals);
+
+  const hits = gsDraw();
+  document.querySelectorAll("#gs-lights .light").forEach((el, i) => {
+    const [x, y] = gs.pts[i];
+    el.classList.toggle("on", Math.abs(gsP(x) - y) <= gs.tol);
+  });
+
+  let msg;
+  if (gs.note) msg = gs.note;
+  else if (hits === 0) msg = "0 of 4 dots. Turn the knobs and see if you can reach them.";
+  else if (hits === 4) msg = "All 4 dots! That took luck. Math can do it every time.";
+  else msg = `${hits} of 4 dots. Careful: every knob changes the whole curve.`;
+  document.getElementById("gs-msg").textContent = msg;
+
+  if (hits === 4 && !gs.won) {
+    gs.won = true;
+    burst(gs.canvas.parentElement, "50%", "40%");
+  } else if (hits < 4) {
+    gs.won = false;
+  }
+}
+
+// set all 4 knobs at once
+function gsSetKnobs(values) {
+  gs.keys.forEach((k) => {
+    gs.vals[k] = values[k];
+    document.getElementById(`k-${k}`).value = String(values[k]);
+  });
+}
+
+// the 'show me the answer' button
+function gsReveal() {
+  if (gs.stop) gs.stop();
+  const from = { ...gs.vals };
+  gs.note = "";
+  gs.stop = tween(1100, (t) => {
+    const k = ease.inOut(t);
+    const mid = {};
+    gs.keys.forEach((key) => { mid[key] = from[key] + (gs.exact[key] - from[key]) * k; });
+    gsSetKnobs(mid);
+    gsUpdate();
+  }, () => {
+    gsSetKnobs(gs.exact);
+    gs.note = "The exact answer: a = 1/40, b = −21/40, c = 29/20, d = 2. The next steps show how to find it with math.";
+    gsUpdate();
+  });
+}
+
+// knob sliders and buttons
+function gsInit() {
+  document.getElementById("knobs").innerHTML = gs.keys
+    .map((k, i) => {
+      const c = gs.cfg[k];
+      return `<div class="knob ink-${i}">
+        <label for="k-${k}"><i>${k}</i></label>
+        <input type="range" id="k-${k}" min="${c.min}" max="${c.max}" step="${c.step}" value="0" aria-label="Value of ${k}">
+        <output for="k-${k}" id="o-${k}">0</output>
+      </div>`;
+    })
+    .join("");
+
+  document.getElementById("gs-lights").innerHTML = gs.pts
+    .map((_, i) => `<span class="light ink-${i}"></span>`)
+    .join("");
+
+  gs.keys.forEach((k) => {
+    document.getElementById(`k-${k}`).addEventListener("input", (e) => {
+      if (gs.stop) gs.stop();
+      gs.note = "";
+      gs.vals[k] = Number(e.target.value);
+      gsUpdate();
+    });
+  });
+
+  document.getElementById("gs-reset").addEventListener("click", () => {
+    if (gs.stop) gs.stop();
+    gs.note = "";
+    gsSetKnobs({ a: 0, b: 0, c: 0, d: 0 });
+    gsUpdate();
+  });
+  document.getElementById("gs-reveal").addEventListener("click", gsReveal);
+
+  watchWidth(gs.canvas, gsUpdate);
+  gsUpdate();
+}
+
+/* ============================================================
+   16. Lesson 3: one equation per point (step by step)
+   ============================================================ */
+
+// LESSON 3: the 4 points of the notes example
+const LESSON_PTS = [["-1", "0"], ["0", "2"], ["4", "1"], ["2", "3"]];
+
+// stepper state (which point we are on)
+const st = {
+  k: 0,
+  stage: document.getElementById("eq-stage"),
+  chips: document.getElementById("eq-chips"),
+  say: document.getElementById("eq-say"),
+  back: document.getElementById("eq-back"),
+  next: document.getElementById("eq-next"),
+  all: document.getElementById("eq-all"),
+};
+
+// the equation text for point k
+function stText(k) {
+  const n = LESSON_PTS.length;
+  if (k === 0) return "Press <b>Next point</b> to plug in the first point.";
+  const [x, y] = LESSON_PTS[k - 1];
+  const xs = fixMinus(x);
+  let text = k === 2
+    ? "Point 2 is (0, 2). Putting x = 0 wipes out a, b and c, so this equation is simply <b>d = 2</b>."
+    : `Point ${k} is (${xs}, ${y}). Replace x with ${xs}, and the answer has to be ${y}.`;
+  if (k === n) text += ` <b>That is ${n} equations for ${n} unknowns (a, b, c, d). Now we can solve them!</b>`;
+  return text;
+}
+
+// shows the equations up to the current step
+function stRender() {
+  const n = LESSON_PTS.length;
+  st.chips.querySelectorAll(".chip").forEach((chip, i) => {
+    chip.classList.toggle("done", i < st.k - 1 || (st.k === n && i < n));
+    chip.classList.toggle("active", i === st.k - 1 && st.k < n);
+  });
+  st.say.innerHTML = stText(st.k);
+  st.say.classList.remove("swap");
+  void st.say.offsetWidth;
+  st.say.classList.add("swap");
+
+  st.back.disabled = st.k === 0;
+  st.all.disabled = st.k === n;
+  st.next.querySelector(".lbl").textContent = st.k < n ? "Next point" : "On to the matrix \u2193";
+}
+
+// adds one boxed equation with animation
+function stAppend(i, delay) {
+  st.stage.insertAdjacentHTML("beforeend", eqBlockHTML(LESSON_PTS[i][0], LESSON_PTS[i][1], i, 3, "in fresh"));
+  st.stage.lastElementChild.style.setProperty("--d", delay);
+}
+
+// Next / Back / Replay buttons for lesson 3
+function stInit() {
+  st.chips.innerHTML = LESSON_PTS
+    .map(([x, y], i) => `<span class="chip ink-${i}">P<sub>${i + 1}</sub> (${fixMinus(x)}, ${y})</span>`)
+    .join("");
+
+  st.next.addEventListener("click", () => {
+    if (st.k < LESSON_PTS.length) {
+      stAppend(st.k, 0);
+      st.k++;
+      stRender();
+    } else {
+      document.getElementById("matrix").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }
+  });
+  st.all.addEventListener("click", () => {
+    for (let i = st.k; i < LESSON_PTS.length; i++) stAppend(i, i - st.k);
+    st.k = LESSON_PTS.length;
+    stRender();
+  });
+  st.back.addEventListener("click", () => {
+    if (st.k === 0) return;
+    st.stage.lastElementChild.remove();
+    st.k--;
+    stRender();
+  });
+  stRender();
+}
+
+/* ============================================================
+   17. Lesson 4: the matrix form  A x = b
+   ============================================================ */
+
+// LESSON 4: matrix form. hover or tap a row to see which equation it came from
+function mfInit() {
+  const deg = LESSON_PTS.length - 1;
+  const A = LESSON_PTS.map(([x]) => {
+    const X = parseNumber(x);
+    const row = [];
+    for (let k = deg; k >= 0; k--) row.push(X.pow(k));
+    return row;
+  });
+  const b = LESSON_PTS.map(([, y]) => parseNumber(y));
+
+  const table = (caption, label, cells, focusable) => {
+    const body = cells
+      .map((row, i) =>
+        `<tr class="ink-${i}" data-r="${i}" style="--r:${i}"${focusable ? ' tabindex="0"' : ""}>` +
+        row.map((c) => `<td>${c}</td>`).join("") + "</tr>")
+      .join("");
+    return `<div class="mf-col"><table class="mf" aria-label="${label}"><tbody>${body}</tbody></table>` +
+      `<span class="mf-cap" aria-hidden="true">${caption}</span></div>`;
+  };
+
+  const host = document.getElementById("mform");
+  host.innerHTML =
+    table("A", "Matrix A", A.map((r) => r.map(show)), true) +
+    '<span class="mf-op" aria-hidden="true">&middot;</span>' +
+    table("x", "Unknowns x", LESSON_PTS.map((_, i) => [letter(i)]), false) +
+    '<span class="mf-op" aria-hidden="true">=</span>' +
+    table("b", "Matrix b", b.map((v) => [show(v)]), false);
+
+  const say = document.getElementById("mf-say");
+  const idle = "Pick a row.";
+
+  const hot = (i) => {
+    host.classList.add("has-hot");
+    host.querySelectorAll("tr").forEach((tr) => tr.classList.toggle("hot", Number(tr.dataset.r) === i));
+    const [x, y] = LESSON_PTS[i];
+    say.innerHTML = `Row ${i + 1} is equation ${i + 1}, from the point (${fixMinus(x)}, ${y}): ` +
+      `<span class="m">${linearHTML(A[i])} = ${show(b[i])}</span>`;
+  };
+  const cool = () => {
+    host.classList.remove("has-hot");
+    host.querySelectorAll("tr.hot").forEach((tr) => tr.classList.remove("hot"));
+    say.textContent = idle;
+  };
+
+  host.addEventListener("pointerover", (e) => {
+    const tr = e.target.closest("tr[data-r]");
+    if (tr) hot(Number(tr.dataset.r));
+  });
+  host.addEventListener("pointerleave", cool);
+  host.addEventListener("focusin", (e) => {
+    const tr = e.target.closest("tr[data-r]");
+    if (tr) hot(Number(tr.dataset.r));
+  });
+  host.addEventListener("focusout", cool);
+
+  document.getElementById("aug-matrix").innerHTML = matrixHTML(A.map((row, i) => row.concat([b[i]])));
+}
+
+/* ============================================================
+   18. Lesson 5 and the buttons that open the solver
+   ============================================================ */
+
+// buttons in the lessons that jump to the solver. solveNow = also press Solve
+function goSolver(key, solveNow) {
+  chooseDataset(key);
+  if (solveNow) {
+    trySolve(); /* scrolls to the answer by itself */
+  } else {
+    document.getElementById("solver").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
+}
+
+// LESSON 5: the COVID buttons
+function challengeInit() {
+  document.getElementById("matrix-solve").addEventListener("click", () => goSolver("notes", true));
+  document.getElementById("challenge-load").addEventListener("click", () => goSolver("covid", false));
+  document.getElementById("challenge-solve").addEventListener("click", () => goSolver("covid", true));
+}
+
+/* ============================================================
+   19. History (the point sets you solved before)
+   ============================================================ */
+
+// HISTORY: name of the saved data in the browser
+const HISTORY_KEY = "cd-history";
+// how many entries it keeps
+const HISTORY_MAX = 12;
+
+// history panel elements
+const histEls = {
+  list: document.getElementById("history-list"),
+  empty: document.getElementById("history-empty"),
+  clear: document.getElementById("history-clear"),
+};
+
+// so typed text can't break the page
+const escapeHTML = (text) =>
+  String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* read what an earlier visit saved (and ignore anything that doesn't look right) */
+// reads the saved history. if the saved data is broken it's ignored
+function readHistory() {
+  try {
+    const raw = JSON.parse(store.get(HISTORY_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((h) =>
+        h && Array.isArray(h.pts) && h.pts.length >= 2 &&
+        h.pts.every((p) => Array.isArray(p) && parseNumber(p[0]) && parseNumber(p[1]))
+      )
+      .slice(0, HISTORY_MAX)
+      .map((h) => {
+        const pts = h.pts.map((p) => [String(p[0]).trim(), String(p[1]).trim()]);
+        const mode = h.mode === "fit" ? "fit" : "through";
+        const degree = mode === "fit" ? Math.min(MAX_FIT_DEGREE, Math.max(1, Number(h.degree) || 2)) : 0;
+        return {
+          id: Number(h.id) || Date.now(),
+          sig: pts.map((p) => p.join(",")).join(";") + "|" + mode + degree,
+          mode,
+          degree,
+          key: typeof h.key === "string" ? h.key : "custom",
+          name: String(h.name || "My own points"),
+          pts,
+          ts: Number(h.ts) || Date.now(),
+        };
+      });
+  } catch (e) {
+    return [];
+  }
+}
+
+// the history list in memory
+let historyItems = readHistory();
+
+// saves the list in the browser
+function persistHistory() {
+  store.set(HISTORY_KEY, JSON.stringify(historyItems));
+}
+
+// '5 min ago' text
+function timeAgo(ts) {
+  const minutes = Math.round((Date.now() - ts) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+// short preview like (0, 1), (1, 3)...
+function pointsPreview(pts) {
+  const shown = pts.slice(0, 4).map(([x, y]) => `(${fixMinus(escapeHTML(x))}, ${fixMinus(escapeHTML(y))})`);
+  return shown.join(", ") + (pts.length > 4 ? ", \u2026" : "");
+}
+
+// draws the history list. freshId = the new one that flashes
+function renderHistory(freshId = null) {
+  histEls.list.innerHTML = historyItems
+    .map((h, i) => `
+      <li class="hist ink-${i % 8}${h.id === freshId ? " fresh" : ""}" style="--i:${i}" data-id="${h.id}">
+        <div class="hist-main">
+          <p class="hist-name">${escapeHTML(h.name)}<span class="hist-n">${h.pts.length} points${h.mode === "fit" ? ` \u00b7 best fit, degree ${h.degree}` : ""}</span></p>
+          <p class="hist-pts">${pointsPreview(h.pts)}</p>
+          <p class="hist-time">${timeAgo(h.ts)}</p>
+        </div>
+        <div class="hist-actions">
+          <button type="button" class="btn ghost small" data-act="load" aria-label="Load ${escapeHTML(h.name)} (${h.pts.length} points) into the input"><span class="lbl">Load</span></button>
+          <button type="button" class="btn ghost small" data-act="solve" aria-label="Solve ${escapeHTML(h.name)} again"><span class="lbl">Solve again</span></button>
+          <button type="button" class="pred-x" data-act="del" aria-label="Delete ${escapeHTML(h.name)} from history">&times;</button>
+        </div>
+      </li>`)
+    .join("");
+  histEls.empty.hidden = historyItems.length > 0;
+  histEls.clear.disabled = historyItems.length === 0;
+}
+
+/* called after every successful solve */
+// called after a solve. same points just move to the top
+function saveHistory(pts) {
+  const list = pts.map((p) => [p.xText.trim(), p.yText.trim()]);
+  const mode = fit.mode;
+  const degree = mode === "fit" ? fit.degree : 0;
+  const sig = list.map((p) => p.join(",")).join(";") + "|" + mode + degree;
+  const entry = {
+    id: Date.now(),
+    sig,
+    mode,
+    degree,
+    key: dd.key,
+    name: DATASETS[dd.key].label,
+    pts: list,
+    ts: Date.now(),
+  };
+  /* solving the same points again just moves them to the top */
+  historyItems = [entry, ...historyItems.filter((h) => h.sig !== sig)].slice(0, HISTORY_MAX);
+  persistHistory();
+  renderHistory(entry.id);
+}
+
+/* put an old set of points back into the input table */
+// Load button: puts the old points back into the table
+function loadFromHistory(entry) {
+  const key = DATASETS[entry.key] ? entry.key : "custom";
+  const labels = DATASETS[key].labels;
+  rows = entry.pts.map(([x, y], i) => ({ x, y, label: labels ? labels[i] || "" : "" }));
+  setDataset(key);
+  els.note.textContent = DATASETS[key].note;
+  renderRows("all");
+  setMethod(entry.mode, entry.degree);
+  clearError();
+}
+
+// history buttons: load, solve again, delete, clear (2 clicks)
+function historyInit() {
+  histEls.list.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const li = btn.closest(".hist");
+    const entry = historyItems.find((h) => String(h.id) === li.dataset.id);
+    if (!entry) return;
+
+    if (btn.dataset.act === "del") {
+      const finish = () => {
+        historyItems = historyItems.filter((h) => h !== entry);
+        persistHistory();
+        renderHistory();
+      };
+      li.classList.add("leaving");
+      if (reduced) finish();
+      else setTimeout(finish, 220);
+      return;
+    }
+
+    loadFromHistory(entry);
+    if (btn.dataset.act === "solve") {
+      trySolve();
+    } else {
+      document.getElementById("input-section").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }
+  });
+
+  /* two clicks to clear, so it can't happen by accident (no pop-up dialogs) */
+  let armed = 0;
+  const label = histEls.clear.querySelector(".lbl");
+  histEls.clear.addEventListener("click", () => {
+    if (!armed) {
+      label.textContent = "Sure? Click again";
+      armed = setTimeout(() => { armed = 0; label.textContent = "Clear history"; }, 3000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = 0;
+    label.textContent = "Clear history";
+    historyItems = [];
+    persistHistory();
+    renderHistory();
+  });
+
+  renderHistory();
+}
+
+/* ============================================================
+   20. Start
+   ============================================================ */
+
+// reveal everything that is on the page already
+function revealStatic() {
+  /* everything that is on the page from the start; the solver's
+     results are revealed later, each time you press Solve */
+  document.querySelectorAll(".reveal").forEach((el) => {
+    if (!el.closest("#output")) reveal(el);
+  });
+}
+
+// START. everything below runs once when the page opens
+initPrefs();
+splitTitle();
+buildDropdown();
+loadDataset("notes");
+methodInit();
+setDataset("notes");
+initNav();
+pgInit();
+failInit();
+gsInit();
+stInit();
+mfInit();
+challengeInit();
+predictInit();
+historyInit();
+revealStatic();
