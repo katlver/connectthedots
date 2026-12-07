@@ -12,12 +12,15 @@
 </head>
 <body>
 
+  <!-- skip link for keyboard users (jumps to the solver) -->
   <a class="skip" href="#solver">Skip to the solver</a>
+  <!-- thin progress line at the top. script.js fills it while you scroll -->
   <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
 
   <!-- ============ HEADER ============ -->
   <header class="top">
     <div class="tools" role="group" aria-label="Display options">
+      <!-- text size and motion buttons (initPrefs in script.js) -->
       <button type="button" class="tool" id="tool-size" aria-label="Text size: normal. Press to make it larger.">
         <span class="aa" aria-hidden="true">Aa</span><span class="tl">Text size</span>
       </button>
@@ -27,6 +30,7 @@
     </div>
 
     <div class="hero-text">
+      <!-- the title. splitTitle() in script.js turns it into letters that drop in -->
       <h1 id="title" aria-label="Connect the Dots">Connect the Dots</h1>
       <p class="subtitle">Polynomial Curve Fitting</p>
       <p class="lede">A short lesson, step by step. Drag some dots, see why guessing fails, build the equations, and let the solver do the rest.</p>
@@ -74,6 +78,7 @@
       <p class="tip">Try it: drag the dots. The curve always goes through all of them.</p>
 
       <div class="plot">
+        <!-- lesson 1 picture. the dots are drawn by pgDraw() in script.js -->
         <canvas id="pg-canvas" tabindex="0" role="img"
                 aria-label="Playground: a curve through draggable dots. Press Enter to pick the next dot and use the arrow keys to move it."></canvas>
       </div>
@@ -141,6 +146,7 @@
       <p class="side">Turn the knobs for <i>a</i>, <i>b</i>, <i>c</i> and <i>d</i>. Four unknown numbers, four dots. Not so easy by luck!</p>
 
       <div class="plot">
+        <!-- lesson 2 picture for the knobs game. gsDraw() draws it -->
         <canvas id="gs-canvas" role="img" aria-label="A curve you control with four sliders, and four target dots"></canvas>
       </div>
 
@@ -150,6 +156,7 @@
       </div>
       <p class="math big" id="gs-poly"></p>
 
+      <!-- the sliders are made by gsInit(), not typed here -->
       <div class="knobs" id="knobs"></div>
 
       <div class="actions">
@@ -172,7 +179,9 @@
       </p>
       <p class="lead">Every point has to make <span class="m"><i>P</i>(<i>x</i>) = <i>y</i></span> true. Plug each one in, and write down what you get.</p>
 
+      <!-- lesson 3: the little point chips on top -->
       <div class="chips" id="eq-chips" aria-hidden="true"></div>
+      <!-- lesson 3: the equations appear here one at a time -->
       <div class="eq-stage" id="eq-stage"></div>
       <p class="say" id="eq-say" aria-live="polite"></p>
 
@@ -190,6 +199,7 @@
       <p class="lead">The four boxed equations are a system that we can write as <span class="m"><i>A</i><i>x</i> = <i>b</i></span>.
         Hover or tap a row to see which equation it came from.</p>
 
+      <!-- lesson 4: the matrix picture is built by mfInit() -->
       <div class="mform" id="mform"></div>
       <p class="say mf-say" id="mf-say" aria-live="polite">Pick a row.</p>
 
@@ -229,6 +239,7 @@
       </ol>
 
       <div class="actions">
+        <!-- COVID buttons: one loads the data, the other loads and solves -->
         <button type="button" class="btn ghost" id="challenge-load"><span class="lbl">Load it in the solver</span></button>
         <button type="button" class="btn go" id="challenge-solve"><span class="lbl">Solve it for me &rarr;</span></button>
       </div>
@@ -238,7 +249,7 @@
     <div id="solver" class="workshop">
       <div class="ws-head">
         <h2><span class="badge">6</span><span>The solver</span></h2>
-        <p class="lead">Your turn. Pick a data set or type your own points. You get every step, the answer, a prediction box and a graph.</p>
+        <p class="lead">Your turn. Pick a data set or type your own points, then choose a method: a curve through every point, or a best-fit curve. You get every step, the answer, a prediction box and a graph.</p>
       </div>
 
       <!-- INPUT -->
@@ -247,6 +258,7 @@
 
         <div class="data-pick">
           <span class="dd-title" id="dataset-label">Data set</span>
+          <!-- custom dropdown. buildDropdown() fills it from DATASETS -->
           <div class="dropdown" id="dataset"></div>
         </div>
         <p class="note" id="dataset-note"></p>
@@ -255,10 +267,64 @@
           <thead>
             <tr><th></th><th>x</th><th>y</th><th></th></tr>
           </thead>
+          <!-- the x and y rows go here (renderRows) -->
           <tbody id="points-body"></tbody>
         </table>
 
+        <!-- how many points there are, and the matching degree -->
+        <p class="count" id="point-count" aria-live="polite"></p>
+
+        <!-- paste lots of points at once (no limit on how many) -->
+        <details class="paste">
+          <summary>Paste many points at once</summary>
+          <p class="note">One point per line, like <span class="m">3, 7.5</span> or <span class="m">3 7.5</span>. Two columns copied from a spreadsheet work too.</p>
+          <label class="sr-only" for="paste-box">Points to paste, one per line</label>
+          <!-- paste lots of points here, one per line -->
+          <textarea id="paste-box" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="1, 2084&#10;2, 5453&#10;3, 8488"></textarea>
+          <div class="paste-row">
+            <button type="button" class="btn ghost" id="paste-add"><span class="lbl">Add these points</span></button>
+            <span class="paste-msg" id="paste-msg" role="status"></span>
+          </div>
+        </details>
+
+        <!-- METHOD: go through every point (interpolation) or best-fit curve (least squares) -->
+        <fieldset class="method" id="method">
+          <legend>Method</legend>
+          <div class="method-opts">
+            <label class="mopt">
+              <input type="radio" name="method" value="through" checked>
+              <span class="mbox"><b>Through every point</b><small>Polynomial interpolation</small></span>
+            </label>
+            <label class="mopt">
+              <input type="radio" name="method" value="fit">
+              <span class="mbox"><b>Best-fit curve</b><small>Least squares</small></span>
+            </label>
+          </div>
+
+          <!-- degree picker, only shown for best-fit. methodInit() runs it -->
+          <div class="degree-row" id="degree-row" hidden>
+            <span class="degree-name" id="degree-label">Degree</span>
+            <button type="button" class="stepper" id="degree-minus" aria-label="Lower the degree">&minus;</button>
+            <output class="degree-out" id="degree-out" for="degree-minus degree-plus" aria-live="polite">2</output>
+            <button type="button" class="stepper" id="degree-plus" aria-label="Raise the degree">+</button>
+            <span class="degree-hint" id="degree-hint"></span>
+          </div>
+
+          <details class="compare">
+            <summary>Which one should I use?</summary>
+            <table class="cmp">
+              <thead><tr><th>Method</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td>Polynomial interpolation</td><td>Passes through all your points</td></tr>
+                <tr><td>Polynomial curve fitting (least squares)</td><td>Finds a curve that best represents the overall trend</td></tr>
+              </tbody>
+            </table>
+            <p class="note">If your professor says <i>curve fitting</i>, use <b>Best-fit curve</b> with degree 2 or 3. If the curve has to pass through every point, use <b>Through every point</b>. A high degree on many points can wiggle a lot between and outside the points.</p>
+          </details>
+        </fieldset>
+
         <div class="actions">
+          <!-- add a row, clear everything, or solve -->
           <button type="button" class="btn ghost" id="add-point"><span class="plus" aria-hidden="true">+</span><span class="lbl">Add point</span></button>
           <button type="button" class="btn ghost" id="clear-points"><span class="lbl">Clear all</span></button>
           <button type="button" class="btn solid" id="solve">
@@ -269,6 +335,7 @@
             </svg>
           </button>
         </div>
+        <!-- error message. showError() writes in it -->
         <p class="error" id="error" role="alert"></p>
       </section>
 
@@ -279,16 +346,21 @@
           <button type="button" class="btn ghost small" id="history-clear"><span class="lbl">Clear history</span></button>
         </div>
         <p class="note">Every set of points you solve is saved here, on this device only. Load one to edit it, or solve it again.</p>
+        <!-- history list. renderHistory() fills it from the saved data -->
         <ul class="history" id="history-list"></ul>
         <p class="empty" id="history-empty">Nothing yet. Solve something and it will show up here.</p>
       </section>
 
       <!-- OUTPUT -->
+      <!-- all the results. stays hidden until you press Solve -->
       <div id="output" hidden>
 
+        <!-- FINAL ANSWER card, first thing in the results (renderFinal) -->
         <section class="final reveal" id="final-answer" aria-labelledby="final-h">
           <h3 id="final-h">Final answer</h3>
           <p class="math big" id="final-poly"></p>
+          <!-- which method made it (set by solve) -->
+          <p class="note" id="final-method"></p>
           <div id="final-preds"></div>
           <p class="final-links"><a href="#steps-start">See every step &darr;</a></p>
         </section>
@@ -301,23 +373,28 @@
 
         <section class="sheet reveal">
           <h3 class="sheet-title">Plug in each point</h3>
-          <p class="note">Every point has to satisfy P(x) = y, so each one gives us an equation.</p>
+          <p class="note" id="eq-note">Every point has to satisfy P(x) = y, so each one gives us an equation.</p>
+          <!-- one boxed equation per point (eqBlockHTML) -->
           <div id="equations-out"></div>
         </section>
 
         <section class="sheet reveal">
           <h3 class="sheet-title">Solve for <span id="solve-vars"></span></h3>
-          <p class="note">We have as many equations as unknowns, so we can solve them with row operations (Gauss-Jordan elimination). Each row is one boxed equation from above. Cells that just changed flash yellow.</p>
+          <p class="note" id="solve-note">We have as many equations as unknowns, so we can solve them with row operations (Gauss-Jordan elimination). Each row is one boxed equation from above. Cells that just changed flash yellow.</p>
+          <!-- the Gauss-Jordan matrices, step by step (matrixHTML) -->
           <div id="matrix-steps"></div>
         </section>
 
         <section class="sheet answer reveal" data-fx="answer">
           <h3 class="sheet-title">Solution</h3>
+          <!-- a, b, c, d values (they count up) -->
           <div id="answer-values"></div>
           <p class="math big" id="answer-poly"></p>
+          <!-- check: put each x back in and see if you get y -->
           <div id="check"></div>
         </section>
 
+        <!-- PREDICT box: type any x to see P(x) -->
         <section class="sheet reveal" id="predict-sheet">
           <h3 class="sheet-title">Predict</h3>
           <p class="note">Put any x into P(x) to see what the polynomial says. Predictions also show up on the graph.</p>
@@ -331,22 +408,26 @@
           <p class="warn" id="predict-warn" hidden></p>
         </section>
 
+        <!-- GRAPH. canvas is drawn by drawGraph(), Replay button redraws it -->
         <section class="sheet reveal" data-fx="graph">
           <div class="sheet-head">
             <h3 class="sheet-title">Graph</h3>
             <button type="button" class="btn ghost small" id="replay"><span class="lbl">Replay</span><span class="spin" aria-hidden="true">&#8635;</span></button>
           </div>
           <canvas id="graph" role="img" aria-label="Graph of the fitted polynomial"></canvas>
+          <p class="note graph-note" id="graph-note" hidden></p>
         </section>
       </div>
     </div>
   </main>
 
+  <!-- footer with the creators -->
   <footer>
     <p>Made by <strong class="credit">dawinan</strong> and <strong class="credit">dimaro</strong></p>
   </footer>
 
   <noscript><p style="text-align:center">This page needs JavaScript to solve the equations.</p></noscript>
+  <!-- script goes last so the page shows first (defer) -->
   <script src="script.js" defer></script>
 </body>
 </html>
